@@ -432,6 +432,34 @@
   .set-list { background: var(--card2); border-radius: 16px; padding: 2px 14px; margin: 10px 0 6px; }
   .app-version { text-align: center; color: var(--muted); font-size: 12px; margin: 14px 0 0; }
 
+  /* Player bar */
+  header { flex-wrap: wrap; row-gap: 8px; }
+  .player { flex-basis: 100%; display: flex; align-items: center; gap: 8px; }
+  .avatar { width: 32px; height: 32px; border-radius: 50%; overflow: hidden; flex: none; padding: 0; border: 2px solid var(--green);
+    background: var(--card2); display: flex; align-items: center; justify-content: center;
+    font-family: var(--round); font-weight: 800; font-size: 14px; color: var(--text); }
+  .avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .avatar img[hidden] { display: none; }
+  .pname { font-family: var(--round); font-weight: 700; font-size: 16px; margin-right: auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .lvl { flex: none; border: 1px solid var(--line); background: var(--card); border-radius: 12px; padding: 5px 10px 6px; min-width: 78px;
+    display: flex; flex-direction: column; gap: 4px; align-items: stretch; }
+  .lv-top { display: flex; align-items: center; gap: 5px; font-family: var(--round); font-size: 13px; font-weight: 700; color: var(--muted); }
+  .lv-top b { color: var(--text); font-size: 15px; }
+  .lv-bar { height: 4px; border-radius: 2px; background: var(--bg); overflow: hidden; display: block; }
+  .lv-bar i { display: block; height: 100%; border-radius: 2px; background: var(--green); transition: width .3s; }
+  .toast { position: fixed; left: 50%; top: calc(env(safe-area-inset-top) + 104px); transform: translateX(-50%); z-index: 20;
+    background: var(--card2); border: 1px solid var(--line); border-radius: 999px; padding: 9px 16px;
+    font-family: var(--round); font-weight: 800; font-size: 15px; box-shadow: 0 8px 24px rgba(0,0,0,.4);
+    max-width: calc(100vw - 32px); width: max-content; text-align: center; line-height: 1.5; border-radius: 18px; }
+  .toast[hidden] { display: none; }
+  .lv-hist { display: flex; gap: 6px; margin: 4px 0 14px; flex-wrap: wrap; }
+  .lv-hist span { background: var(--card2); border-radius: 10px; padding: 6px 9px; font-size: 12.5px; color: var(--muted); }
+  .lv-hist b { color: var(--text); }
+  .big-av { width: 52px; height: 52px; font-size: 20px; }
+  .set-row .avatar { flex: none; }
+  .profile-set input { flex: 1; min-width: 0; padding: 11px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); color: var(--text); font-size: 16px; }
+  .profile-set .btn { flex: 1; text-align: center; padding: 11px; font-size: 15px; }
+
   /* Past day overview */
   .day-head { display: flex; align-items: center; gap: 14px; margin: 4px 0 16px; }
   .day-head .big { width: 60px; height: 60px; border-radius: 16px; flex: none; display: flex; align-items: center; justify-content: center;
@@ -469,7 +497,14 @@
   <h1 id="pageTitle">Habit Tracker</h1>
   <button class="pill" id="statusPill"><span class="dot" id="statusDot"></span><span id="statusText">On phone</span></button>
   <button class="icon-btn" id="settingsBtn" aria-label="Settings"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+  <div class="player">
+    <button class="avatar" id="avatarBtn" aria-label="Change profile"><img id="avatarImg" alt="" hidden><span id="avatarInitial">D</span></button>
+    <span class="pname" id="playerName">danny</span>
+    <button class="lvl" id="lvlGym" aria-label="Gym level"><span class="lv-top"><span>🏋️</span>Lv <b id="lvGymN">1</b></span><span class="lv-bar"><i id="lvGymBar"></i></span></button>
+    <button class="lvl" id="lvlRun" aria-label="Running level"><span class="lv-top"><span>👟</span>Lv <b id="lvRunN">1</b></span><span class="lv-bar"><i id="lvRunBar"></i></span></button>
+  </div>
 </header>
+<div class="toast" id="toast" hidden></div>
 
 <main>
   <!-- TODAY -->
@@ -578,6 +613,11 @@
   <button data-tab="stats"><svg class="i" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h16"/><rect x="5.5" y="11" width="3" height="6.5" rx="1"/><rect x="10.5" y="6.5" width="3" height="11" rx="1"/><rect x="15.5" y="13.5" width="3" height="4" rx="1"/></svg>Stats</button>
 </nav>
 
+<!-- LEVEL DETAILS -->
+<div class="overlay" id="levelOverlay">
+  <div class="sheet" id="levelSheet"></div>
+</div>
+
 <!-- PAST DAY OVERVIEW (read-only) -->
 <div class="overlay" id="dayOverlay">
   <div class="sheet" id="daySheet"></div>
@@ -596,6 +636,19 @@
 <!-- SETTINGS -->
 <div class="overlay" id="overlay">
   <div class="sheet">
+    <h2>Profile</h2>
+    <div class="set-list profile-set">
+      <div class="set-row">
+        <span class="avatar big-av"><img id="avatarPreview" alt="" hidden><span id="avatarPreviewInitial">D</span></span>
+        <input id="nameInput" maxlength="20" placeholder="Your name" autocomplete="off">
+      </div>
+      <div class="set-row">
+        <label class="btn photo-btn">Choose photo<input type="file" id="photoInput" accept="image/*" hidden></label>
+        <button class="btn danger" id="photoRemove">Remove</button>
+      </div>
+    </div>
+    <p style="margin:0 0 18px">Your photo is saved only on this phone. It isn't uploaded to GitHub or your sheet.</p>
+
     <h2>Backup &amp; sync</h2>
     <p>Your data saves on this phone automatically. Connect a Google Sheet so it's also backed up and restored if the phone ever loses it.</p>
     <ol>
@@ -641,7 +694,7 @@
 
 <script>
 // Bump this with every update so you can check which version your phone has loaded (⚙︎ menu)
-const APP_VERSION = '30 Nov 2026, 10:25 pm';
+const APP_VERSION = '30 Nov 2026, 10:45 pm';
 /* ---------- Storage ---------- */
 const KEY_DATA = 'habit-tracker:entries';
 const KEY_DIRTY = 'habit-tracker:dirty';
@@ -694,6 +747,7 @@ function setEntry(date, patch) {
   flashSaved();
   if (typeof refreshSideCalendar === 'function') refreshSideCalendar();
   if (typeof renderWeekProgress === 'function' && currentTab === 'today') renderWeekProgress();
+  if (typeof renderPlayer === 'function') renderPlayer();
 }
 const num = v => { const n = parseFloat(v); return isFinite(n) && n > 0 ? Math.round(n * 10) / 10 : 0; };
 const fmt = n => String(Math.round(n * 10) / 10);
@@ -732,6 +786,7 @@ function showTab(name, keepScroll) {
   if (!keepScroll) window.scrollTo(0, 0);
 }
 function renderCurrent() {
+  if (typeof renderPlayer === 'function') renderPlayer();
   if (currentTab === 'today') { renderToday(); if (isSplit()) renderCalendar(); }
   if (currentTab === 'calendar') renderCalendar();
   if (currentTab === 'stats') renderStats();
@@ -998,6 +1053,140 @@ function renderCalendar() {
 }
 
 $('jumpToday').addEventListener('click', () => { viewDate = todayStr(); renderToday(); window.scrollTo(0, 0); });
+
+/* ---------- Levels (gamification) ----------
+   Each completed Mon–Sun week moves a level up or down (never below 1):
+   Gym: 3+ sessions = level up, 2 = stay, 0–1 = level down.
+   Run: 2+ runs = level up, 0–1 = level down. */
+const LEVEL_RULES = {
+  gym: { up: 3, keep: 2, field: 'gym', icon: '🏋️', name: 'Gym', unit: ['session', 'sessions'] },
+  run: { up: 2, keep: 2, field: 'run', icon: '👟', name: 'Running', unit: ['run', 'runs'] },
+};
+const mondayOf = d => addDays(new Date(d.getFullYear(), d.getMonth(), d.getDate()), -((d.getDay() + 6) % 7));
+function countWeek(monday, field, upTo) {
+  let n = 0;
+  for (let i = 0; i < 7; i++) {
+    const ds = ymd(addDays(monday, i));
+    if (upTo && ds > upTo) break;
+    if (getEntry(ds)[field]) n++;
+  }
+  return n;
+}
+function computeLevels() {
+  const out = {};
+  const first = firstEntryDate(), t = todayStr();
+  for (const key of Object.keys(LEVEL_RULES)) {
+    const R = LEVEL_RULES[key];
+    let level = 1; const history = [];
+    if (first) {
+      // Start counting from the first full week you logged
+      let mon = mondayOf(parseYmd(first));
+      if (ymd(mon) !== first) mon = addDays(mon, 7);
+      for (; ymd(addDays(mon, 6)) < t; mon = addDays(mon, 7)) {
+        const n = countWeek(mon, R.field);
+        const delta = n >= R.up ? 1 : n >= R.keep ? 0 : -1;
+        const before = level;
+        level = Math.max(1, level + delta);
+        history.push({ monday: new Date(mon), n, change: level - before });
+      }
+    }
+    out[key] = { level, history, thisWeek: countWeek(mondayOf(new Date()), R.field, t) };
+  }
+  return out;
+}
+
+let toastTimer;
+function toast(msg) {
+  const el = $('toast');
+  el.textContent = msg; el.hidden = false;
+  el.style.whiteSpace = 'pre-line';
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.hidden = true; }, 3200);
+}
+
+function renderPlayer() {
+  const L = computeLevels();
+  $('lvGymN').textContent = L.gym.level;
+  $('lvRunN').textContent = L.run.level;
+  $('lvGymBar').style.width = Math.min(1, L.gym.thisWeek / LEVEL_RULES.gym.up) * 100 + '%';
+  $('lvRunBar').style.width = Math.min(1, L.run.thisWeek / LEVEL_RULES.run.up) * 100 + '%';
+  // Celebrate (or commiserate) when a new week changes a level
+  const seen = readJSON('habit-tracker:levels-seen', null);
+  if (seen) {
+    const msgs = [];
+    for (const key of ['gym', 'run']) {
+      const d = L[key].level - (seen[key] || 1), R = LEVEL_RULES[key];
+      if (d > 0) msgs.push(`${R.icon} ${R.name} level up! Lv ${L[key].level}`);
+      if (d < 0) msgs.push(`${R.icon} ${R.name} dropped to Lv ${L[key].level}`);
+    }
+    if (msgs.length) toast(msgs.join('\n'));
+  }
+  writeJSON('habit-tracker:levels-seen', { gym: L.gym.level, run: L.run.level });
+  renderProfile();
+}
+
+function showLevel(key) {
+  const R = LEVEL_RULES[key], L = computeLevels()[key];
+  const n = L.thisWeek;
+  const status = n >= R.up ? 'On track to level up ✅'
+    : n >= R.keep ? `${R.up - n} more to level up`
+    : `${R.keep - n} more to keep your level${R.up !== R.keep ? `, ${R.up - n} to level up` : ''}`;
+  const fmtD = d => d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+  const hist = L.history.slice(-8).reverse().map(h =>
+    `<span>${fmtD(h.monday)} · <b>${h.n}</b> ${h.change > 0 ? '⬆️' : h.change < 0 ? '⬇️' : '➖'}</span>`).join('');
+  const rules = R.up === R.keep
+    ? `${R.up}+ ${R.unit[1]} in a week: level up<br>${R.up - 1} or fewer: level down`
+    : `${R.up}+ ${R.unit[1]} in a week: level up<br>${R.keep}: stay the same<br>${R.keep - 1} or fewer: level down`;
+  $('levelSheet').innerHTML = `
+    <div class="day-head">
+      <div class="big" style="background:var(--green)">${L.level}</div>
+      <div><h2>${R.icon} ${R.name} · Lv ${L.level}</h2><p>This week: ${n} ${n === 1 ? R.unit[0] : R.unit[1]}. ${status}</p></div>
+    </div>
+    <div class="day-list"><div class="day-item"><span class="nm" style="font-weight:500;color:var(--muted);font-size:14px;line-height:1.6">${rules}</span></div></div>
+    ${hist ? `<div class="dinner-h">Recent weeks</div><div class="lv-hist">${hist}</div>` : ''}
+    <div class="btns"><button class="btn" id="levelClose">Done</button></div>`;
+  $('levelOverlay').classList.add('open');
+  $('levelClose').addEventListener('click', () => $('levelOverlay').classList.remove('open'));
+}
+$('lvlGym').addEventListener('click', () => showLevel('gym'));
+$('lvlRun').addEventListener('click', () => showLevel('run'));
+$('levelOverlay').addEventListener('click', e => { if (e.target.id === 'levelOverlay') $('levelOverlay').classList.remove('open'); });
+
+/* ---------- Profile (name + photo, saved on this phone only) ---------- */
+let profile = { name: 'danny', avatar: '', ...readJSON('habit-tracker:profile', {}) };
+function renderProfile() {
+  const name = profile.name || 'danny';
+  $('playerName').textContent = name;
+  const initial = name.trim().charAt(0).toUpperCase() || 'D';
+  for (const [img, ini] of [['avatarImg', 'avatarInitial'], ['avatarPreview', 'avatarPreviewInitial']]) {
+    $(img).hidden = !profile.avatar;
+    if (profile.avatar) $(img).src = profile.avatar;
+    $(ini).hidden = !!profile.avatar;
+    $(ini).textContent = initial;
+  }
+  if (document.activeElement !== $('nameInput')) $('nameInput').value = name;
+}
+function saveProfile() { writeJSON('habit-tracker:profile', profile); renderProfile(); }
+$('nameInput').addEventListener('input', () => { profile.name = $('nameInput').value.trim().slice(0, 20); saveProfile(); });
+$('photoInput').addEventListener('change', () => {
+  const file = $('photoInput').files[0];
+  if (!file) return;
+  const img = new Image();
+  img.onload = () => {
+    // Centre-crop to a square and shrink so it stores small
+    const size = 160, c = document.createElement('canvas');
+    c.width = c.height = size;
+    const side = Math.min(img.width, img.height);
+    c.getContext('2d').drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, size, size);
+    profile.avatar = c.toDataURL('image/jpeg', 0.85);
+    saveProfile();
+    URL.revokeObjectURL(img.src);
+  };
+  img.src = URL.createObjectURL(file);
+  $('photoInput').value = '';
+});
+$('photoRemove').addEventListener('click', () => { profile.avatar = ''; saveProfile(); });
+$('avatarBtn').addEventListener('click', () => openSettings());
 
 /* ---------- Past day overview (read-only) ---------- */
 function showDay(ds) {
@@ -1632,6 +1821,8 @@ $('keyScale').innerHTML = Array.from({ length: 10 }, (_, i) =>
 $('appVersion').textContent = `Updated ${APP_VERSION}`;
 
 renderCalSettings();
+
+renderPlayer();
 
 /* ---------- Start ---------- */
 window.addEventListener('online', () => sync(false));

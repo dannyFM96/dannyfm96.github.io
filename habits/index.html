@@ -422,6 +422,8 @@
   #tab-today.editing-past .date-title { color: var(--yellow); }
   .jump-today { display: block; margin: 4px auto 0; }
 
+  .app-version { text-align: center; color: var(--muted); font-size: 12px; margin: 14px 0 0; }
+
   /* Past day overview */
   .day-head { display: flex; align-items: center; gap: 14px; margin: 4px 0 16px; }
   .day-head .big { width: 60px; height: 60px; border-radius: 16px; flex: none; display: flex; align-items: center; justify-content: center;
@@ -615,10 +617,13 @@
     <div class="btns">
       <button class="btn" id="closeBtn">Done</button>
     </div>
+    <p class="app-version" id="appVersion"></p>
   </div>
 </div>
 
 <script>
+// Bump this with every update so you can check which version your phone has loaded (⚙︎ menu)
+const APP_VERSION = '30 Nov 2026, 9:38 pm';
 /* ---------- Storage ---------- */
 const KEY_DATA = 'habit-tracker:entries';
 const KEY_DIRTY = 'habit-tracker:dirty';
@@ -1600,6 +1605,8 @@ $('exportBtn').addEventListener('click', async () => {
 
 $('keyScale').innerHTML = Array.from({ length: 10 }, (_, i) =>
   `<div style="background:${ratingColour(i + 1)}">${i + 1}</div>`).join('');
+
+$('appVersion').textContent = `Updated ${APP_VERSION}`;
 
 /* ---------- Start ---------- */
 window.addEventListener('online', () => sync(false));

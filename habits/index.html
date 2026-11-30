@@ -987,7 +987,7 @@ function showDay(ds) {
       ${item('🍔', 'Meals bought', e.meals || 'None', e.meals > 0)}
       ${item('🍽️', 'Dinner', e.dinner ? escH(e.dinner) : 'Not logged', !!e.dinner)}
     </div>
-    <p class="day-note">${canEdit ? 'You can still edit this day.' : 'Past days are read-only.'}</p>
+    ${canEdit ? '<p class="day-note">You can still edit this day.</p>' : ''}
     <div class="btns">
       ${canEdit ? '<button class="btn primary" id="dayEdit">Edit this day</button>' : ''}
       ${ws ? `<button class="btn" id="dayWeek">See the week (${ws.score}/10)</button>` : ''}

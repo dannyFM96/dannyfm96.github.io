@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-title" content="Habits">
 <meta name="theme-color" content="#1b1d2a">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<title>Habits</title>
+<title>Habit Tracker</title>
 <style>
   :root {
     --bg: #1b1d2a;
@@ -400,12 +400,22 @@
   .check { width: 48px; height: 29px; }
   .check::after { width: 23px; height: 23px; }
   .check.on::after { transform: translateX(19px); }
+
+  /* App name in the header */
+  header h1 { font-size: 26px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  header .pill { flex: none; white-space: nowrap; }
+  /* Narrow phones: the sync pill shows just its coloured dot */
+  @media (max-width: 374px) {
+    header .pill { padding: 0; width: 36px; height: 36px; justify-content: center; }
+    header .pill #statusText { display: none; }
+    header .pill .dot { width: 10px; height: 10px; }
+  }
 </style>
 </head>
 <body>
 
 <header>
-  <h1 id="pageTitle">Today</h1>
+  <h1 id="pageTitle">Habit Tracker</h1>
   <button class="pill" id="statusPill"><span class="dot" id="statusDot"></span><span id="statusText">On phone</span></button>
   <button class="icon-btn" id="settingsBtn" aria-label="Settings"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
 </header>
@@ -654,7 +664,6 @@ function showTab(name, keepScroll) {
     t.classList.toggle('active', tab === name || (split && name === 'today' && tab === 'calendar'));
   });
   document.querySelector('nav button[data-tab=today]').lastChild.textContent = split ? 'Today & Calendar' : 'Today';
-  document.getElementById('pageTitle').textContent = split && name === 'today' ? 'Habits' : titles[name];
   renderCurrent();
   if (!keepScroll) window.scrollTo(0, 0);
 }

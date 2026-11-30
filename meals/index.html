@@ -51,7 +51,7 @@
   /* Wide screens (iPhone Duo unfolded, landscape): This week | Shopping side by side */
   @media (min-width: 700px) {
     main.split { max-width: 1100px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 24px; align-items: start; }
-    main.split #tab-meals { grid-column: 1 / -1; max-width: 760px; width: 100%; margin: 0 auto; }
+    main.split #tab-meals, main.split #tab-history { grid-column: 1 / -1; max-width: 760px; width: 100%; margin: 0 auto; }
     nav button.wide-hide { display: none; }
   }
 
@@ -140,6 +140,34 @@
   .preview b { color: var(--text); font-weight: 600; }
   .preview i { font-style: normal; color: var(--orange); }
 
+  /* History calendar */
+  .month-bar { display: flex; align-items: center; gap: 10px; margin: 6px 0 12px; }
+  .month-bar .arrow { border: 0; background: var(--card); border: 1px solid var(--line); border-radius: 12px; width: 44px; height: 44px; font-size: 22px; }
+  .month-bar .arrow:disabled { opacity: .3; }
+  .month-title { flex: 1; text-align: center; font-family: var(--round); font-size: 20px; font-weight: 700; }
+  .cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+  .cal .dow { text-align: center; color: var(--muted); font-size: 11.5px; font-weight: 700; padding-bottom: 2px; }
+  .day { min-height: 64px; border-radius: 10px; background: var(--card); border: 1px solid var(--line); padding: 4px 3px;
+    display: flex; flex-direction: column; gap: 3px; overflow: hidden; text-align: left; }
+  .day.blank { background: none; border: 0; }
+  .day.today { outline: 2px solid var(--text); outline-offset: 1px; }
+  .day .n { font-family: var(--round); font-size: 12px; font-weight: 700; color: var(--muted); padding-left: 2px; }
+  .day .m { font-size: 10px; line-height: 1.2; font-weight: 700; border-radius: 6px; padding: 4px 3px; color: #10131a;
+    white-space: nowrap; overflow: hidden; text-overflow: clip; }
+  .day .m .full { display: none; }
+  @media (min-width: 700px) {
+    .day { min-height: 84px; }
+    .day .m { font-size: 12px; white-space: normal; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
+    .day .m .full { display: inline; } .day .m .short { display: none; }
+  }
+  .legend { margin-top: 14px; }
+  .legend .lrow { display: flex; align-items: center; gap: 10px; padding: 10px 0; }
+  .legend .lrow + .lrow { border-top: 1px solid var(--line); }
+  .legend .sw { flex: none; width: 14px; height: 14px; border-radius: 4px; }
+  .legend .ln { flex: 1; min-width: 0; font-size: 15px; font-weight: 600; }
+  .legend .lc { color: var(--muted); font-size: 14px; font-family: var(--round); }
+  .pick .had { color: var(--green); font-weight: 600; }
+
   /* Bottom nav */
   nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5;
     background: rgba(29,32,41,.88); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
@@ -183,6 +211,19 @@
     </div>
   </section>
 
+  <!-- HISTORY -->
+  <section class="tab" id="tab-history">
+    <div class="month-bar">
+      <button class="arrow" id="prevMonth" aria-label="Previous month">‹</button>
+      <div class="month-title" id="monthTitle"></div>
+      <button class="arrow" id="nextMonth" aria-label="Next month">›</button>
+    </div>
+    <div class="cal" id="cal"></div>
+    <div class="section-title" style="margin-top:18px"><h2>This month</h2><span id="monthCount"></span></div>
+    <div class="card legend" id="legend"></div>
+    <p class="hint" style="text-align:center">Dinners are logged in the Habits app — tap <b>Dinner</b> on its Today screen.</p>
+  </section>
+
   <!-- MEALS LIBRARY -->
   <section class="tab" id="tab-meals">
     <div class="section-title"><h2>My meals</h2><span id="mealCount"></span></div>
@@ -198,6 +239,7 @@
 <nav>
   <button data-tab="week" class="active"><svg class="i" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/><path d="M9 15l2 2 4-4"/></svg><span class="lbl">This week</span></button>
   <button data-tab="shop" class="shop-btn"><svg class="i" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h2.5l2.2 11h10.8l2-8H6.6"/><circle cx="9.5" cy="19" r="1.4"/><circle cx="17" cy="19" r="1.4"/></svg>Shopping</button>
+  <button data-tab="history"><svg class="i" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/><circle cx="8.5" cy="14.5" r=".6" fill="currentColor"/><circle cx="12" cy="14.5" r=".6" fill="currentColor"/><circle cx="15.5" cy="14.5" r=".6" fill="currentColor"/></svg>History</button>
   <button data-tab="meals"><svg class="i" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 13h16a8 8 0 0 1-16 0z"/><path d="M9 9c0-1.5 1-2 1-3.5M13 9c0-1.5 1-2 1-3.5"/></svg>Meals</button>
 </nav>
 
@@ -383,8 +425,10 @@ function renderWeek() {
   list.innerHTML = sorted.map(m => {
     const on = plan.picked.includes(m.id);
     const preview = m.ingredients.map(l => (parseLine(l) || {}).name).filter(Boolean).join(', ');
+    const had = on ? eatenSince(plan.started)[m.name] : null;
+    const sub = had ? `<span class="had">✓ Had it ${esc(had.map(dayShort).join(', '))}</span>` : `Serves ${esc(m.serves)} · ${esc(preview)}`;
     return `<button class="pick ${on ? 'on' : ''}" data-id="${esc(m.id)}">
-      <span class="name">${esc(m.name)}<small>Serves ${esc(m.serves)} · ${esc(preview)}</small></span>
+      <span class="name">${esc(m.name)}<small>${sub}</small></span>
       <span class="tick">${CHECK}</span></button>`;
   }).join('');
 }
@@ -422,10 +466,69 @@ function renderMeals() {
       <small>Serves ${esc(m.serves)} · ${m.ingredients.length} ingredients</small></span><span class="chev">›</span></button>`).join('');
 }
 
-function renderAll() { renderWeek(); renderShop(); renderMeals(); }
+/* ---------- dinners logged in the Habits app (same site, same phone storage) ---------- */
+function dinners() {
+  const e = load('habit-tracker:entries', {});
+  const out = {};
+  for (const d in e) if (e[d] && e[d].dinner) out[d] = e[d].dinner;
+  return out;
+}
+function eatenSince(startYmd) {
+  const res = {}, all = dinners();
+  for (const d of Object.keys(all).sort()) if (d >= startYmd) (res[all[d]] = res[all[d]] || []).push(d);
+  return res;
+}
+const dayShort = ymd => { const [y, m, d] = ymd.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString('en-AU', { weekday: 'short' }); };
+const PALETTE = ['#34c77b', '#ff9f43', '#5fa8ff', '#ff6b9a', '#b78bff', '#ffd43b', '#3dd5c8', '#ff7a5c', '#9bd85a', '#e599f7'];
+function colourFor(name) {
+  if (/bought|takeaway/i.test(name)) return '#8d92a3';
+  const sorted = meals.map(m => m.name).sort((a, b) => a.localeCompare(b));
+  const i = sorted.indexOf(name);
+  if (i >= 0) return PALETTE[i % PALETTE.length];
+  return '#c9cdd8'; // one-off dinners
+}
+let calMonth = (() => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1); })();
+function renderHistory() {
+  const all = dinners();
+  const y = calMonth.getFullYear(), mo = calMonth.getMonth();
+  document.getElementById('monthTitle').textContent = calMonth.toLocaleDateString('en-AU', { month: 'long', year: 'numeric' });
+  const now = new Date();
+  document.getElementById('nextMonth').disabled = y === now.getFullYear() && mo === now.getMonth();
+  const first = (new Date(y, mo, 1).getDay() + 6) % 7; // Monday first
+  const days = new Date(y, mo + 1, 0).getDate();
+  const t = todayYmd();
+  let html = ['M', 'T', 'W', 'T', 'F', 'S', 'S'].map(d => `<div class="dow">${d}</div>`).join('');
+  for (let i = 0; i < first; i++) html += '<div class="day blank"></div>';
+  const counts = {};
+  for (let d = 1; d <= days; d++) {
+    const key = `${y}-${String(mo + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    const name = all[key];
+    if (name) counts[name] = (counts[name] || 0) + 1;
+    html += `<div class="day ${key === t ? 'today' : ''}" ${name ? `data-name="${esc(name)}" data-date="${key}"` : ''}><span class="n">${d}</span>${name ? `<span class="m" style="background:${colourFor(name)}"><span class="short">${esc(name.split(/[\s\/]+/)[0])}</span><span class="full">${esc(name)}</span></span>` : ''}</div>`;
+  }
+  document.getElementById('cal').innerHTML = html;
+  const rows = Object.entries(counts).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  const total = rows.reduce((n, r) => n + r[1], 0);
+  document.getElementById('monthCount').textContent = total ? `${total} dinner${total === 1 ? '' : 's'} logged` : '';
+  document.getElementById('legend').innerHTML = rows.length
+    ? rows.map(([n, c]) => `<div class="lrow"><span class="sw" style="background:${colourFor(n)}"></span><span class="ln">${esc(n)}</span><span class="lc">${c}×</span></div>`).join('')
+    : '<div class="empty">No dinners logged this month yet.</div>';
+}
+document.getElementById('prevMonth').addEventListener('click', () => { calMonth = new Date(calMonth.getFullYear(), calMonth.getMonth() - 1, 1); renderHistory(); });
+document.getElementById('nextMonth').addEventListener('click', () => { calMonth = new Date(calMonth.getFullYear(), calMonth.getMonth() + 1, 1); renderHistory(); });
+document.getElementById('cal').addEventListener('click', e => {
+  const d = e.target.closest('.day[data-name]'); if (!d) return;
+  const [yy, mm, dd] = d.dataset.date.split('-').map(Number);
+  toast(`${new Date(yy, mm - 1, dd).toLocaleDateString('en-AU', { weekday: 'short', day: 'numeric', month: 'short' })}: ${d.dataset.name}`);
+});
+
+function renderAll() { renderWeek(); renderShop(); renderMeals(); renderHistory(); }
+// Pick up dinners logged in the Habits app when coming back to this app
+document.addEventListener('visibilitychange', () => { if (!document.hidden) renderAll(); });
+window.addEventListener('pageshow', renderAll);
 
 /* ---------- tabs (split view when unfolded) ---------- */
-const TITLES = { week: 'This week', shop: 'Shopping', meals: 'Meals' };
+const TITLES = { week: 'This week', shop: 'Shopping', history: 'Dinners', meals: 'Meals' };
 let currentTab = 'week';
 const isSplit = () => window.matchMedia('(min-width: 700px)').matches;
 function showTab(name) {
@@ -441,6 +544,7 @@ function showTab(name) {
     t.classList.toggle('active', tab === name || (split && name === 'week' && tab === 'shop'));
   });
   document.getElementById('title').textContent = split && name === 'week' ? 'Meal planner' : TITLES[name];
+  document.getElementById('weekPill').style.display = name === 'week' ? '' : 'none';
   window.scrollTo(0, 0);
 }
 document.querySelectorAll('nav button').forEach(b => b.addEventListener('click', () => showTab(b.dataset.tab)));

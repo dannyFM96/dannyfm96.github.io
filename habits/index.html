@@ -327,6 +327,21 @@
   }
   .row .label { font-size: 16.5px; font-weight: 600; }
 
+  /* Dinner picker */
+  .dinner-btn { flex: none; max-width: 58%; border: 0; border-radius: 12px; background: var(--card2); padding: 10px 14px;
+    font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .dinner-btn.empty { color: var(--green); }
+  .dinner-ask { color: var(--green); }
+  .dinner-list { display: grid; gap: 8px; margin: 6px 0 14px; }
+  .dinner-list button { border: 1px solid var(--line); background: var(--card2); border-radius: 14px; padding: 13px 14px;
+    text-align: left; font-size: 16px; font-weight: 600; display: flex; align-items: center; gap: 10px; }
+  .dinner-list button.on { border-color: var(--green); box-shadow: inset 0 0 0 1px var(--green); }
+  .dinner-list button small { margin-left: auto; color: var(--muted); font-weight: 500; font-size: 12.5px; }
+  .dinner-h { color: var(--muted); font-size: 12.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .6px; margin: 14px 2px 0; }
+  .dinner-other { display: flex; gap: 8px; margin-bottom: 14px; }
+  .dinner-other input { flex: 1; min-width: 0; padding: 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); color: var(--text); font-size: 16px; }
+  .dinner-other button { flex: none; border: 0; border-radius: 12px; background: var(--card2); padding: 0 16px; font-weight: 700; }
+
   /* Stepper: one joined pill */
   .stepper { gap: 0; background: var(--card2); border-radius: 12px; padding: 3px; }
   .stepper button { background: transparent; width: 38px; height: 38px; border-radius: 10px; color: var(--muted); font-size: 22px; }
@@ -477,6 +492,11 @@
           <button data-d="1" aria-label="More">+</button>
         </div>
       </div>
+      <div class="row">
+        <div class="emoji">🍽️</div>
+        <div class="label" id="dinnerLabel">Dinner</div>
+        <button class="dinner-btn" id="f-dinner"></button>
+      </div>
     </div>
 
     <div class="card" id="weekCard">
@@ -531,6 +551,11 @@
 <!-- WEEK BREAKDOWN -->
 <div class="overlay" id="weekOverlay">
   <div class="sheet" id="weekSheet"></div>
+</div>
+
+<!-- DINNER PICKER -->
+<div class="overlay" id="dinnerOverlay">
+  <div class="sheet" id="dinnerSheet"></div>
 </div>
 
 <!-- SETTINGS -->
@@ -604,7 +629,8 @@ const MON_SHORT = MONTHS.map(m => m.slice(0, 3));
 
 /* ---------- Entries ---------- */
 // coffees is no longer used but stays in the data so the Google Sheet columns keep lining up
-function blank(date) { return { date, drinks: 0, meals: 0, coffees: 0, run: false, km: 0, gym: false, rating: 0, updated: 0 }; }
+// dinner (from the Meals app) is kept last so it can only ever add a column, never move one
+function blank(date) { return { date, drinks: 0, meals: 0, coffees: 0, run: false, km: 0, gym: false, rating: 0, updated: 0, dinner: '' }; }
 const WINE_FROM = 3; // this many drinks or more shows 🍷 instead of 🍺
 const drinkEmoji = n => n >= WINE_FROM ? '🍷' : '🍺';
 
@@ -630,7 +656,7 @@ const fmt = n => String(Math.round(n * 10) / 10);
 function firstEntryDate() {
   const ds = Object.keys(entries).filter(d => {
     const e = entries[d];
-    return e.drinks || e.meals || e.run || e.gym || e.rating;
+    return e.drinks || e.meals || e.run || e.gym || e.rating || e.dinner;
   }).sort();
   return ds[0] || null;
 }
@@ -699,6 +725,7 @@ function renderToday() {
   setInput($('f-drinks'), e.drinks);
   setInput($('f-meals'), e.meals);
   setInput($('f-km'), e.km);
+  renderDinnerRow(e);
   $('f-run').classList.toggle('on', !!e.run);
   $('f-gym').classList.toggle('on', !!e.gym);
   $('kmWrap').classList.toggle('off', !e.run);
@@ -725,6 +752,64 @@ document.querySelectorAll('.stepper').forEach(st => {
       setEntry(viewDate, { [field]: v });
     }
   });
+});
+
+/* ---------- Dinner (reads the Meals app's list — same site, same phone storage) ---------- */
+const BOUGHT = 'Bought / takeaway';
+function mealsAppData() {
+  const meals = readJSON('meals.meals', []);
+  const plan = readJSON('meals.plan', { picked: [] });
+  return { meals: Array.isArray(meals) ? meals : [], picked: (plan && plan.picked) || [] };
+}
+function renderDinnerRow(e) {
+  const btn = $('f-dinner');
+  btn.textContent = e.dinner || 'Choose';
+  btn.classList.toggle('empty', !e.dinner);
+  // From 4pm, nudge for today's dinner if it hasn't been logged
+  const ask = !e.dinner && (viewDate < todayStr() || new Date().getHours() >= 16);
+  $('dinnerLabel').innerHTML = ask ? '<span class="dinner-ask">What was dinner?</span>' : 'Dinner';
+}
+const escH = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function openDinner() {
+  const cur = getEntry(viewDate).dinner || '';
+  const { meals, picked } = mealsAppData();
+  const byName = (a, b) => a.name.localeCompare(b.name);
+  const week = picked.map(id => meals.find(m => m.id === id)).filter(Boolean);
+  const rest = meals.filter(m => !picked.includes(m.id)).sort(byName);
+  // which of this week's meals are already logged (last 7 days)
+  const eaten = {};
+  for (let i = 0; i < 7; i++) { const d = ymd(addDays(new Date(), -i)); const n = entries[d] && entries[d].dinner; if (n && d !== viewDate) eaten[n] = d; }
+  const opt = (name, note) => `<button data-name="${escH(name)}" class="${name === cur ? 'on' : ''}">${escH(name)}${note ? `<small>${escH(note)}</small>` : ''}</button>`;
+  const dayName = d => parseYmd(d).toLocaleDateString(undefined, { weekday: 'short' });
+  let html = `<h2>What was dinner?</h2><p>${escH($('dateSub').textContent)}</p>`;
+  if (week.length) html += `<div class="dinner-h">This week's plan</div><div class="dinner-list">${week.map(m => opt(m.name, eaten[m.name] ? 'had ' + dayName(eaten[m.name]) : '')).join('')}</div>`;
+  if (!meals.length) html += `<p>Add meals in the Meals app and they'll show up here.</p>`;
+  html += `<div class="dinner-list">${opt(BOUGHT, '🍔 adds a meal bought')}</div>`;
+  if (rest.length) html += `<div class="dinner-h">Other meals</div><div class="dinner-list">${rest.map(m => opt(m.name)).join('')}</div>`;
+  html += `<div class="dinner-h">Something else</div>
+    <div class="dinner-other"><input id="dinnerText" placeholder="e.g. Leftovers" value="${escH(meals.some(m => m.name === cur) || cur === BOUGHT ? '' : cur)}" enterkeyhint="done"><button id="dinnerTextSave">Save</button></div>
+    <div class="btns">${cur ? '<button class="btn danger" id="dinnerClear">Clear dinner</button>' : ''}<button class="btn" id="dinnerClose">Close</button></div>`;
+  $('dinnerSheet').innerHTML = html;
+  $('dinnerOverlay').classList.add('open');
+}
+function setDinner(name) {
+  const e = getEntry(viewDate);
+  const patch = { dinner: name };
+  if (name === BOUGHT && !e.meals) patch.meals = 1;   // count it as a meal bought
+  if (e.dinner === BOUGHT && name !== BOUGHT && e.meals === 1) patch.meals = 0; // undo that if changed
+  setEntry(viewDate, patch);
+  $('dinnerOverlay').classList.remove('open');
+  renderToday();
+}
+$('f-dinner').addEventListener('click', openDinner);
+$('dinnerOverlay').addEventListener('click', ev => {
+  if (ev.target.id === 'dinnerOverlay' || ev.target.id === 'dinnerClose') { $('dinnerOverlay').classList.remove('open'); return; }
+  if (ev.target.id === 'dinnerClear') { setDinner(''); return; }
+  if (ev.target.id === 'dinnerTextSave') { const v = $('dinnerText').value.trim(); if (v) setDinner(v); return; }
+  const b = ev.target.closest('.dinner-list button'); if (b) setDinner(b.dataset.name);
+});
+$('dinnerOverlay').addEventListener('keydown', ev => {
+  if (ev.key === 'Enter' && ev.target.id === 'dinnerText') { ev.preventDefault(); const v = ev.target.value.trim(); if (v) setDinner(v); }
 });
 
 // Day rating buttons
@@ -1441,10 +1526,10 @@ $('disconnectBtn').addEventListener('click', () => {
 });
 
 $('exportBtn').addEventListener('click', async () => {
-  const header = 'Date,Day rating,Standard drinks,Meals bought,Run,Run km,Gym';
+  const header = 'Date,Day rating,Standard drinks,Meals bought,Run,Run km,Gym,Dinner';
   const lines = Object.keys(entries).sort().map(d => {
     const e = entries[d];
-    return [d, e.rating || '', e.drinks, e.meals, e.run ? 'Yes' : 'No', e.km || 0, e.gym ? 'Yes' : 'No'].join(',');
+    return [d, e.rating || '', e.drinks, e.meals, e.run ? 'Yes' : 'No', e.km || 0, e.gym ? 'Yes' : 'No', '"' + (e.dinner || '').replace(/"/g, '""') + '"'].join(',');
   });
   const csv = [header, ...lines].join('\n');
   const name = `habits-${todayStr()}.csv`;

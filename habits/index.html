@@ -505,7 +505,7 @@
       </div>
       <div class="row">
         <div class="emoji">🍔</div>
-        <div class="label">Meals bought</div>
+        <div class="label">Takeaway bought</div>
         <div class="stepper" data-field="meals" data-step="1">
           <button data-d="-1" aria-label="Less">−</button>
           <input type="number" inputmode="numeric" min="0" step="1" id="f-meals">
@@ -608,9 +608,9 @@
       <div><span class="k-big">🏋️</span>Gym</div>
       <div><span>🍺</span>1–2 drinks</div>
       <div><span>🍷</span>3+ drinks</div>
-      <div><span>🍔</span>Meal bought</div>
+      <div><span>🍔</span>Takeaway bought</div>
     </div>
-    <p>Run and gym show under the date. Drinks sit in the top-left corner of each day and meals bought in the top-right.</p>
+    <p>Run and gym show under the date. Drinks sit in the top-left corner of each day and takeaway bought in the top-right.</p>
     <p><b>Day colour</b> = how your day was, from red (1) to green (10).<br>
        <b>Dot</b> beside each week = your week score (same colours). Tap a dot to see how it was worked out. A ringed dot means the week is still in progress.</p>
     <div class="key-scale" id="keyScale"></div>
@@ -624,7 +624,7 @@
 
 <script>
 // Bump this with every update so you can check which version your phone has loaded (⚙︎ menu)
-const APP_VERSION = '30 Nov 2026, 9:56 pm';
+const APP_VERSION = '30 Nov 2026, 10:09 pm';
 /* ---------- Storage ---------- */
 const KEY_DATA = 'habit-tracker:entries';
 const KEY_DIRTY = 'habit-tracker:dirty';
@@ -816,7 +816,7 @@ function openDinner() {
   const opt = (name, note) => `<button data-name="${escH(name)}" class="${name === cur ? 'on' : ''}">${escH(name)}${note ? `<small>${escH(note)}</small>` : ''}</button>`;
   const dayName = d => parseYmd(d).toLocaleDateString(undefined, { weekday: 'short' });
   let html = `<h2>What was dinner?</h2><p>${escH($('dateSub').textContent)}</p>`;
-  html += `<div class="dinner-list">${opt(BOUGHT, '🍔 adds a meal bought')}</div>`;
+  html += `<div class="dinner-list">${opt(BOUGHT, '🍔 counts as takeaway bought')}</div>`;
   if (recent.length) html += `<div class="dinner-h">Recent dinners</div><div class="dinner-list">${recent.map(n => opt(n, eaten[n] ? 'had ' + dayName(eaten[n]) : '')).join('')}</div>`;
   html += `<div class="dinner-h">${recent.length ? 'Something else' : 'Type what you had'}</div>
     <div class="dinner-other"><input id="dinnerText" placeholder="e.g. Spaghetti bolognese" value="${escH(recent.includes(cur) || cur === BOUGHT ? '' : cur)}" enterkeyhint="done"><button id="dinnerTextSave">Save</button></div>
@@ -827,7 +827,7 @@ function openDinner() {
 function setDinner(name) {
   const e = getEntry(viewDate);
   const patch = { dinner: name };
-  if (name === BOUGHT && !e.meals) patch.meals = 1;   // count it as a meal bought
+  if (name === BOUGHT && !e.meals) patch.meals = 1;   // count it as takeaway bought
   if (e.dinner === BOUGHT && name !== BOUGHT && e.meals === 1) patch.meals = 0; // undo that if changed
   setEntry(viewDate, patch);
   $('dinnerOverlay').classList.remove('open');
@@ -989,7 +989,7 @@ function showDay(ds) {
     </div>
     <div class="day-list">
       ${item(drinkEmoji(e.drinks), 'Standard drinks', e.drinks ? fmt(e.drinks) : 'None', e.drinks > 0)}
-      ${item('🍔', 'Meals bought', e.meals || 'None', e.meals > 0)}
+      ${item('🍔', 'Takeaway bought', e.meals || 'None', e.meals > 0)}
       ${item('🍽️', 'Dinner', e.dinner ? escH(e.dinner) : 'Not logged', !!e.dinner)}
     </div>
     ${canEdit ? '<p class="day-note">You can still edit this day.</p>' : ''}
@@ -1129,49 +1129,29 @@ function weekScore(monday) {
 function showWeek(monday) {
   const ws = weekScore(monday);
   if (!ws) return;
-  const R = WEEK_RULES, W = R.weights, r = ws.raw, p = ws.parts;
+  const r = ws.raw;
   const sunday = addDays(monday, 6);
   const fmtD = d => d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
-  const pts = (part, w) => fmt(part * w * 10);
-  const part = (title, score, weight, detail) => `
-    <div class="wk-part">
-      <div class="top"><span>${title}</span><span>${score > 1
-        ? `${fmt(weight * 10)} / ${fmt(weight * 10)} pts <small style="color:var(--green)">+${fmt((score - 1) * weight * 10)} bonus</small>`
-        : `${pts(score, weight)} / ${fmt(weight * 10)} pts`}</span></div>
-      <div class="detail">${detail}</div>
-      <div class="bar"><div style="width:${Math.min(score, 1) * 100}%;background:${ratingColour(1 + Math.round(9 * Math.min(score, 1)))}"></div></div>
-    </div>`;
-  const bonus = p.exercise > 1 ? ` · bonus for going over ${R.exerciseTarget}` : '';
+  const drinks = (r.weekdayDrinks || 0) + (r.weekendDrinks || 0);
+  const plural = (n, one, many) => `${fmt(n)} ${n === 1 ? one : many}`;
+  const item = (ic, name, value) =>
+    `<div class="day-item"><span class="ic">${ic}</span><span class="nm">${name}</span><span class="vl">${value}</span></div>`;
   $('weekSheet').innerHTML = `
-    <h2>Week of ${fmtD(monday)} – ${fmtD(sunday)}</h2>
-    <div class="wk-score">
+    <div class="day-head">
       <div class="big" style="background:${ratingColour(ws.score)}">${ws.score}</div>
-      <p style="margin:0">${ws.inProgress ? `Week in progress (${ws.elapsed} of 7 days). Exercise is judged against how far through the week you are.` : 'Full week.'}<br>
-      Points from each area add up to your score out of 10${ws.parts.exercise > 1 ? ' (extra exercise can make up for points lost elsewhere)' : ''}.</p>
-    </div>
-    ${part('🏃 Exercise', p.exercise, W.exercise, `${r.sessions} session${r.sessions === 1 ? '' : 's'} (runs + gym) · target ${R.exerciseTarget}${bonus}`)}
-    ${(() => {
-      const otherW = W.alcohol + W.meals;
-      const otherScore = (p.alcohol * W.alcohol + p.meals * W.meals) / otherW;
-      return `<div class="wk-part">
-        <div class="top"><span>Other habits</span><span>${pts(otherScore, otherW)} / ${fmt(otherW * 10)} pts</span></div>
-        <div class="bar"><div style="width:${otherScore * 100}%;background:${ratingColour(1 + Math.round(9 * otherScore))}"></div></div>
-        <button class="wk-more" id="wkMore" aria-expanded="false">See more</button>
+      <div>
+        <h2>${fmtD(monday)} – ${fmtD(sunday)}</h2>
+        <p>${ws.inProgress ? 'This week so far' : 'Week score'}</p>
       </div>
-      <div id="wkMoreBody" hidden>
-        ${part('🍺 Alcohol', p.alcohol, W.alcohol, `Weeknights drinking: ${r.weekdayDrinkDays} (Mon–Thu) · weekend drinks: ${fmt(r.weekendDrinks)} (Fri–Sun, perfect ≤ ${R.weekendDrinksPerfect})`)}
-        ${part('🍔 Meals bought', p.meals, W.meals, `${r.meals} bought · perfect ≤ ${R.mealsPerfect}, worst ${R.mealsWorst}+`)}
-      </div>`;
-    })()}
+    </div>
+    <div class="day-list">
+      ${item('🏃', 'Exercise', plural(r.sessions, 'session', 'sessions'))}
+      ${item(drinkEmoji(drinks), 'Alcohol', plural(drinks, 'drink', 'drinks'))}
+      ${item('🍔', 'Takeaway bought', plural(r.meals, 'time', 'times'))}
+    </div>
     <div class="btns"><button class="btn" id="weekClose">Done</button></div>`;
   $('weekOverlay').classList.add('open');
   $('weekClose').addEventListener('click', () => $('weekOverlay').classList.remove('open'));
-  $('wkMore').addEventListener('click', () => {
-    const open = $('wkMoreBody').hidden;
-    $('wkMoreBody').hidden = !open;
-    $('wkMore').setAttribute('aria-expanded', open);
-    $('wkMore').textContent = open ? 'See less' : 'See more';
-  });
 }
 $('weekOverlay').addEventListener('click', e => { if (e.target.id === 'weekOverlay') $('weekOverlay').classList.remove('open'); });
 
@@ -1445,14 +1425,14 @@ function renderStats() {
         </div>
       </div>
       <div class="card">
-        <h2>🍔 Meals bought</h2>
+        <h2>🍔 Takeaway bought</h2>
         <div class="grid">
-          ${stat(meals, 'meals bought')}
+          ${stat(meals, 'times bought')}
           ${stat(fmt(meals / weeks), 'average per week')}
         </div>
       </div>
       <div class="card">
-        <h2>Food and drink by month</h2>
+        <h2>Drinks and takeaway by month</h2>
         <table>
           <thead><tr><th></th><th>🍺</th><th>🍔</th></tr></thead>
           <tbody>${moreRows}</tbody>
@@ -1585,7 +1565,7 @@ $('disconnectBtn').addEventListener('click', () => {
 });
 
 $('exportBtn').addEventListener('click', async () => {
-  const header = 'Date,Day rating,Standard drinks,Meals bought,Run,Run km,Gym,Dinner';
+  const header = 'Date,Day rating,Standard drinks,Takeaway bought,Run,Run km,Gym,Dinner';
   const lines = Object.keys(entries).sort().map(d => {
     const e = entries[d];
     return [d, e.rating || '', e.drinks, e.meals, e.run ? 'Yes' : 'No', e.km || 0, e.gym ? 'Yes' : 'No', '"' + (e.dinner || '').replace(/"/g, '""') + '"'].join(',');

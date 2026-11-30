@@ -439,14 +439,19 @@
   @media (min-width: 700px) { .player { max-width: 720px; } }
   .p-row { display: flex; align-items: center; gap: 8px; max-width: 100%; }
   .lv-row { flex-direction: column; align-items: stretch; gap: 5px; width: 104px; }
-  /* Wide screens (e.g. iPhone Duo open): panel stays put on the left, beside the content */
-  @media (min-width: 860px) {
-    body { padding-left: 150px; }
-    .player { position: fixed; z-index: 4; left: max(16px, env(safe-area-inset-left)); top: calc(env(safe-area-inset-top) + 18px);
-      width: 122px; max-width: none; margin: 0; padding: 0; }
+  /* Wide screens (e.g. iPhone Duo open): pages stay centred, and the profile + levels
+     sit fixed in the left margin. The page narrows just enough to leave that margin
+     on both sides, so it stays centred. */
+  @media (min-width: 700px) {
+    :root { --gutter: 124px; --page-w: min(720px, calc(100vw - 2 * var(--gutter) - env(safe-area-inset-left) - env(safe-area-inset-right))); }
+    main:not(.split), header { max-width: var(--page-w); margin-left: auto; margin-right: auto; }
+    header { padding-left: 0; padding-right: 0; }
+    .player { position: fixed; z-index: 4; left: calc(env(safe-area-inset-left) + 12px); top: calc(env(safe-area-inset-top) + 18px);
+      width: 104px; max-width: none; margin: 0; padding: 0; }
     .player .p-row:first-child { flex-direction: column; align-items: flex-start; gap: 6px; }
     .player .avatar { width: 46px; height: 46px; font-size: 18px; }
-    .lv-row { width: 112px; }
+    .player .pname { max-width: 104px; }
+    .lv-row { width: 104px; }
   }
   .avatar { width: 32px; height: 32px; border-radius: 50%; overflow: hidden; flex: none; padding: 0; border: 2px solid var(--green);
     background: var(--card2); display: flex; align-items: center; justify-content: center;
@@ -714,7 +719,7 @@
 
 <script>
 // Bump this with every update so you can check which version your phone has loaded (⚙︎ menu)
-const APP_VERSION = '30 Nov 2026, 11:00 pm';
+const APP_VERSION = '30 Nov 2026, 11:08 pm';
 /* ---------- Storage ---------- */
 const KEY_DATA = 'habit-tracker:entries';
 const KEY_DIRTY = 'habit-tracker:dirty';

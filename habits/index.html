@@ -438,7 +438,7 @@
   @media (min-width: 520px) { .player { max-width: 600px; } }
   @media (min-width: 700px) { .player { max-width: 720px; } }
   .p-row { display: flex; align-items: center; gap: 8px; max-width: 100%; }
-  .lv-row { flex-direction: column; align-items: stretch; gap: 5px; width: 104px; }
+  .lv-row { flex-direction: column; align-items: stretch; gap: 5px; width: max-content; }
   /* Wide screens (e.g. iPhone Duo open): pages stay centred, and the profile + levels
      sit fixed in the left margin. The page narrows just enough to leave that margin
      on both sides, so it stays centred. */
@@ -451,7 +451,7 @@
     .player .p-row:first-child { flex-direction: column; align-items: flex-start; gap: 6px; }
     .player .avatar { width: 46px; height: 46px; font-size: 18px; }
     .player .pname { max-width: 104px; }
-    .lv-row { width: 104px; }
+    .lv-row { width: max-content; }
   }
   .avatar { width: 32px; height: 32px; border-radius: 50%; overflow: hidden; flex: none; padding: 0; border: 2px solid var(--green);
     background: var(--card2); display: flex; align-items: center; justify-content: center;
@@ -462,7 +462,11 @@
   .lvl { --tier: #f3f4f7; flex: none; position: relative; overflow: hidden;
     border: 1px solid color-mix(in srgb, var(--tier) 55%, transparent);
     background: color-mix(in srgb, var(--tier) 14%, var(--card));
-    border-radius: 9px; padding: 2px 9px 4px; min-width: 70px; display: flex; flex-direction: column; align-items: stretch; }
+    border-radius: 9px; padding: 2px 9px 4px; display: flex; flex-direction: column; align-items: stretch; }
+  .lvl.lvl-main { padding: 3px 10px 5px; }
+  .lvl.lvl-main .lv-top { font-size: 13.5px; gap: 5px; }
+  .lvl.lvl-main .lv-top > span:first-child { font-size: 15px; }
+  .lvl.lvl-main .lv-top b { font-size: 15.5px; }
   .lv-top { display: flex; align-items: center; gap: 4px; font-family: var(--round); font-size: 12px; font-weight: 700; color: var(--muted); line-height: 1.3; }
   .lv-top b { color: var(--tier); font-size: 13.5px; }
   .lv-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: transparent; display: block; }
@@ -524,10 +528,7 @@
       <button class="avatar" id="avatarBtn" aria-label="Change profile"><img id="avatarImg" alt="" hidden><span id="avatarInitial">D</span></button>
       <span class="pname" id="playerName">danny</span>
     </div>
-    <div class="p-row lv-row">
-      <button class="lvl" id="lvlGym" aria-label="Gym level"><span class="lv-top"><span>🏋️</span>Lv <b id="lvGymN">1</b></span><span class="lv-bar"><i id="lvGymBar"></i></span></button>
-      <button class="lvl" id="lvlRun" aria-label="Running level"><span class="lv-top"><span>👟</span>Lv <b id="lvRunN">1</b></span><span class="lv-bar"><i id="lvRunBar"></i></span></button>
-    </div>
+    <div class="p-row lv-row" id="lvRow"></div>
 </aside>
 <div class="toast" id="toast" hidden></div>
 
@@ -719,7 +720,7 @@
 
 <script>
 // Bump this with every update so you can check which version your phone has loaded (⚙︎ menu)
-const APP_VERSION = '1 Dec 2026, 6:27 am';
+const APP_VERSION = '1 Dec 2026, 6:55 am';
 /* ---------- Storage ---------- */
 const KEY_DATA = 'habit-tracker:entries';
 const KEY_DIRTY = 'habit-tracker:dirty';
@@ -1084,6 +1085,9 @@ $('jumpToday').addEventListener('click', () => { viewDate = todayStr(); renderTo
    Gym: 3+ sessions = level up, 2 = stay, 0–1 = level down.
    Run: 2+ runs = level up, 0–1 = level down. */
 const LEVEL_RULES = {
+  // Health counts exercise sessions (each run and each gym visit): 4+ up, 3 stay, 0–2 down.
+  // Drinks override it: over 10 drinks that week = can't level up; over 15 = level down regardless.
+  health: { up: 4, keep: 3, measure: 'sessions', capDrinks: 10, dropDrinks: 15, icon: '❤️', name: 'Health', unit: ['session', 'sessions'], main: true },
   // Gym counts sessions: 3+ up, 2 stay, 0–1 down
   gym: { up: 3, keep: 2, measure: 'count', field: 'gym', icon: '🏋️', name: 'Gym', unit: ['session', 'sessions'] },
   // Running counts total km for the week: 8+ up, 6–7.99 stay, under 6 down
@@ -1124,9 +1128,26 @@ function countWeek(monday, R, upTo) {
     if (upTo && ds > upTo) break;
     const e = getEntry(ds);
     if (R.measure === 'km') { if (e.run) n += Number(e.km) || 0; }
+    else if (R.measure === 'sessions') n += (e.run ? 1 : 0) + (e.gym ? 1 : 0);
     else if (e[R.field]) n++;
   }
   return Math.round(n * 100) / 100;
+}
+function weekDrinks(monday, upTo) {
+  let d = 0;
+  for (let i = 0; i < 7; i++) {
+    const ds = ymd(addDays(monday, i));
+    if (upTo && ds > upTo) break;
+    d += Number(getEntry(ds).drinks) || 0;
+  }
+  return d;
+}
+// How a finished week moves a level: +1, 0 or -1
+function weekDelta(R, n, drinks) {
+  let delta = n >= R.up ? 1 : n >= R.keep ? 0 : -1;
+  if (R.capDrinks != null && drinks > R.capDrinks) delta = Math.min(delta, 0);
+  if (R.dropDrinks != null && drinks > R.dropDrinks) delta = -1;
+  return delta;
 }
 function computeLevels() {
   const out = {};
@@ -1139,14 +1160,14 @@ function computeLevels() {
       let mon = mondayOf(parseYmd(first));
       if (ymd(mon) !== first) mon = addDays(mon, 7);
       for (; ymd(addDays(mon, 6)) < t; mon = addDays(mon, 7)) {
-        const n = countWeek(mon, R);
-        const delta = n >= R.up ? 1 : n >= R.keep ? 0 : -1;
+        const n = countWeek(mon, R), drinks = weekDrinks(mon);
         const before = level;
-        level = Math.max(1, Math.min(MAX_LEVEL, level + delta));
-        history.push({ monday: new Date(mon), n, change: level - before });
+        level = Math.max(1, Math.min(MAX_LEVEL, level + weekDelta(R, n, drinks)));
+        history.push({ monday: new Date(mon), n, drinks, change: level - before });
       }
     }
-    out[key] = { level, history, thisWeek: countWeek(mondayOf(new Date()), R, t) };
+    const thisMon = mondayOf(new Date());
+    out[key] = { level, history, thisWeek: countWeek(thisMon, R, t), thisDrinks: weekDrinks(thisMon, t) };
   }
   return out;
 }
@@ -1163,24 +1184,24 @@ function toast(msg) {
 
 function renderPlayer() {
   const L = computeLevels();
-  $('lvGymN').textContent = L.gym.level;
-  $('lvRunN').textContent = L.run.level;
-  $('lvlGym').style.setProperty('--tier', levelColour(L.gym.level));
-  $('lvlRun').style.setProperty('--tier', levelColour(L.run.level));
-  $('lvGymBar').style.width = Math.min(1, L.gym.thisWeek / LEVEL_RULES.gym.up) * 100 + '%';
-  $('lvRunBar').style.width = Math.min(1, L.run.thisWeek / LEVEL_RULES.run.up) * 100 + '%';
+  $('lvRow').innerHTML = Object.keys(LEVEL_RULES).map(key => {
+    const R = LEVEL_RULES[key], lv = L[key].level;
+    const fill = Math.min(1, L[key].thisWeek / R.up) * 100;
+    return `<button class="lvl${R.main ? ' lvl-main' : ''}" data-key="${key}" aria-label="${R.name} level ${lv}" style="--tier:${levelColour(lv)}">
+      <span class="lv-top"><span>${R.icon}</span>Lv <b>${lv}</b></span><span class="lv-bar"><i style="width:${fill}%"></i></span></button>`;
+  }).join('');
   // Celebrate (or commiserate) when a new week changes a level
   const seen = readJSON('habit-tracker:levels-seen', null);
   if (seen) {
     const msgs = [];
-    for (const key of ['gym', 'run']) {
+    for (const key of Object.keys(LEVEL_RULES)) {
       const d = L[key].level - (seen[key] || 1), R = LEVEL_RULES[key];
       if (d > 0) msgs.push(`${R.icon} ${R.name} level up! Lv ${L[key].level}`);
       if (d < 0) msgs.push(`${R.icon} ${R.name} dropped to Lv ${L[key].level}`);
     }
     if (msgs.length) toast(msgs.join('\n'));
   }
-  writeJSON('habit-tracker:levels-seen', { gym: L.gym.level, run: L.run.level });
+  writeJSON('habit-tracker:levels-seen', Object.fromEntries(Object.keys(LEVEL_RULES).map(k => [k, L[k].level])));
   renderProfile();
 }
 
@@ -1189,19 +1210,22 @@ function showLevel(key) {
   const n = L.thisWeek, km = R.measure === 'km';
   const km2 = v => String(Math.round(v * 100) / 100);   // up to 2 decimals so 7.99 doesn't show as 8
   const amt = v => km ? `${km2(v)} km` : `${fmt(v)}`;
-  const status = n >= R.up ? 'On track to level up ✅'
+  let status = n >= R.up ? 'On track to level up ✅'
     : n >= R.keep ? `${amt(R.up - n)} more to level up`
     : `${amt(R.keep - n)} more to keep your level, ${amt(R.up - n)} to level up`;
+  if (R.dropDrinks != null && L.thisDrinks > R.dropDrinks) status = `Over ${R.dropDrinks} drinks this week, so this level will drop.`;
+  else if (R.capDrinks != null && L.thisDrinks > R.capDrinks) status = `Over ${R.capDrinks} drinks this week, so you can't level up. ` + (n >= R.keep ? 'On track to keep your level.' : `${R.keep - n} more to keep your level.`);
   const fmtD = d => d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
   const hist = L.history.slice(-8).reverse().map(h =>
-    `<span>${fmtD(h.monday)} · <b>${km ? km2(h.n) + ' km' : h.n}</b> ${h.change > 0 ? '⬆️' : h.change < 0 ? '⬇️' : '➖'}</span>`).join('');
-  const rules = km
+    `<span>${fmtD(h.monday)} · <b>${km ? km2(h.n) + ' km' : h.n}</b>${R.capDrinks != null && h.drinks > R.capDrinks ? ` · ${fmt(h.drinks)} 🍺` : ''} ${h.change > 0 ? '⬆️' : h.change < 0 ? '⬇️' : '➖'}</span>`).join('');
+  let rules = km
     ? `${R.up}+ km in a week: level up<br>${R.keep}–${R.up - 0.01} km: stay the same<br>Under ${R.keep} km: level down`
     : `${R.up}+ ${R.unit[1]} in a week: level up<br>${R.keep}: stay the same<br>${R.keep - 1} or fewer: level down`;
+  if (R.measure === 'sessions') rules = `Exercise sessions (each run and gym visit count)<br>${rules}<br>Over ${R.capDrinks} drinks: can't level up<br>Over ${R.dropDrinks} drinks: level down`;
   $('levelSheet').innerHTML = `
     <div class="day-head">
       <div class="big" style="background:${levelColour(L.level)}">${L.level}</div>
-      <div><h2>${R.icon} ${R.name} · Lv ${L.level}</h2><p>This week: ${km ? amt(n) : `${n} ${n === 1 ? R.unit[0] : R.unit[1]}`}. ${status}</p></div>
+      <div><h2>${R.icon} ${R.name} · Lv ${L.level}</h2><p>This week: ${km ? amt(n) : `${n} ${n === 1 ? R.unit[0] : R.unit[1]}`}${R.capDrinks != null ? `, ${fmt(L.thisDrinks)} drinks` : ''}. ${status}</p></div>
     </div>
     <div class="day-list"><div class="day-item"><span class="nm" style="font-weight:500;color:var(--muted);font-size:14px;line-height:1.6">${rules}</span></div></div>
     ${hist ? `<div class="dinner-h">Recent weeks</div><div class="lv-hist">${hist}</div>` : ''}
@@ -1209,8 +1233,7 @@ function showLevel(key) {
   $('levelOverlay').classList.add('open');
   $('levelClose').addEventListener('click', () => $('levelOverlay').classList.remove('open'));
 }
-$('lvlGym').addEventListener('click', () => showLevel('gym'));
-$('lvlRun').addEventListener('click', () => showLevel('run'));
+$('lvRow').addEventListener('click', e => { const b = e.target.closest('.lvl'); if (b) showLevel(b.dataset.key); });
 $('levelOverlay').addEventListener('click', e => { if (e.target.id === 'levelOverlay') $('levelOverlay').classList.remove('open'); });
 
 /* ---------- Profile (name + photo, saved on this phone only) ---------- */

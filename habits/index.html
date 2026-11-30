@@ -439,6 +439,10 @@
   .day-item .nm { flex: 1; font-size: 15.5px; font-weight: 600; }
   .day-item .vl { font-family: var(--round); font-weight: 800; font-size: 16px; text-align: right; }
   .day-item .vl.no { color: var(--muted); font-weight: 600; }
+  .day-item .nm small { display: block; color: var(--muted); font-size: 13px; font-weight: 500; margin-top: 1px; }
+  .day-item .pts { font-family: var(--round); font-weight: 800; font-size: 18px; }
+  .day-item .pts-of { font-family: var(--round); color: var(--muted); font-size: 13px; font-weight: 700; }
+  .day-item .pts-bonus { display: block; color: var(--green); font-size: 11px; font-weight: 700; text-align: right; }
   .day-note { color: var(--muted); font-size: 12.5px; text-align: center; margin: 0 0 4px; }
 
   /* App name in the header */
@@ -624,7 +628,7 @@
 
 <script>
 // Bump this with every update so you can check which version your phone has loaded (⚙︎ menu)
-const APP_VERSION = '30 Nov 2026, 10:09 pm';
+const APP_VERSION = '30 Nov 2026, 10:15 pm';
 /* ---------- Storage ---------- */
 const KEY_DATA = 'habit-tracker:entries';
 const KEY_DIRTY = 'habit-tracker:dirty';
@@ -1129,13 +1133,22 @@ function weekScore(monday) {
 function showWeek(monday) {
   const ws = weekScore(monday);
   if (!ws) return;
-  const r = ws.raw;
+  const r = ws.raw, p = ws.parts, W = WEEK_RULES.weights;
   const sunday = addDays(monday, 6);
   const fmtD = d => d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
   const drinks = (r.weekdayDrinks || 0) + (r.weekendDrinks || 0);
   const plural = (n, one, many) => `${fmt(n)} ${n === 1 ? one : many}`;
-  const item = (ic, name, value) =>
-    `<div class="day-item"><span class="ic">${ic}</span><span class="nm">${name}</span><span class="vl">${value}</span></div>`;
+  // Points for each area (out of its share of 10); extra exercise shows as a bonus
+  const pts = (part, weight) => {
+    const max = weight * 10, got = Math.min(part, 1) * max, bonus = Math.max(0, part - 1) * max;
+    const col = ratingColour(1 + Math.round(9 * Math.min(part, 1)));
+    return `<span class="pts" style="color:${col}">${fmt(got)}</span><span class="pts-of"> / ${fmt(max)}</span>`
+      + (bonus > 0.05 ? `<span class="pts-bonus">+${fmt(bonus)}</span>` : '');
+  };
+  const item = (ic, name, count, part, weight) =>
+    `<div class="day-item"><span class="ic">${ic}</span>
+      <span class="nm">${name}<small>${count}</small></span>
+      <span class="vl">${pts(part, weight)}</span></div>`;
   $('weekSheet').innerHTML = `
     <div class="day-head">
       <div class="big" style="background:${ratingColour(ws.score)}">${ws.score}</div>
@@ -1145,9 +1158,9 @@ function showWeek(monday) {
       </div>
     </div>
     <div class="day-list">
-      ${item('🏃', 'Exercise', plural(r.sessions, 'session', 'sessions'))}
-      ${item(drinkEmoji(drinks), 'Alcohol', plural(drinks, 'drink', 'drinks'))}
-      ${item('🍔', 'Takeaway bought', plural(r.meals, 'time', 'times'))}
+      ${item('🏃', 'Exercise', plural(r.sessions, 'session', 'sessions'), p.exercise, W.exercise)}
+      ${item(drinkEmoji(drinks), 'Alcohol', plural(drinks, 'drink', 'drinks'), p.alcohol, W.alcohol)}
+      ${item('🍔', 'Takeaway bought', plural(r.meals, 'time', 'times'), p.meals, W.meals)}
     </div>
     <div class="btns"><button class="btn" id="weekClose">Done</button></div>`;
   $('weekOverlay').classList.add('open');

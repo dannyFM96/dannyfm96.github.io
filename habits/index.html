@@ -144,9 +144,12 @@
     display: flex; flex-direction: column; align-items: center; gap: 2px;
   }
   .day .num { font-size: clamp(13px, 3.4cqw, 17px); font-weight: 600; color: var(--muted); }
-  .day .emo-top, .day .emo-bot { display: flex; justify-content: center; width: 100%; }
+  .day { position: relative; }
+  .day .emo-top { display: flex; justify-content: center; width: 100%; }
+  .day .corner { position: absolute; top: 3px; font-size: clamp(6.5px, 1.7cqw, 10px); line-height: 1; }
+  .day .corner.tl { left: 3px; }
+  .day .corner.tr { right: 3px; }
   .day .emo-top { font-size: clamp(13px, 3.6cqw, 21px); line-height: 1.2; min-height: 1.2em; gap: 1px; }
-  .day .emo-bot { font-size: clamp(7.5px, 2cqw, 12px); line-height: 1.2; min-height: 1.2em; gap: 0; }
   .day.today { outline: 2px solid #fff; outline-offset: 1px; }
   .day.today:not(.rated) .num { color: var(--green); }
   .day.future { opacity: .3; }
@@ -474,15 +477,6 @@
           <button data-d="1" aria-label="More">+</button>
         </div>
       </div>
-      <div class="row">
-        <div class="emoji">☕</div>
-        <div class="label">Takeaway coffees</div>
-        <div class="stepper" data-field="coffees" data-step="1">
-          <button data-d="-1" aria-label="Less">−</button>
-          <input type="number" inputmode="numeric" min="0" step="1" id="f-coffees">
-          <button data-d="1" aria-label="More">+</button>
-        </div>
-      </div>
     </div>
 
     <div class="card" id="weekCard">
@@ -565,10 +559,9 @@
       <div><span class="k-big">🏋️</span>Gym</div>
       <div><span>🍺</span>1–2 drinks</div>
       <div><span>🍷</span>3+ drinks</div>
-      <div><span>☕</span>Takeaway coffee</div>
       <div><span>🍔</span>Meal bought</div>
     </div>
-    <p>Run and gym show on the top row of each day, food and drink on the bottom row.</p>
+    <p>Run and gym show under the date. Drinks sit in the top-left corner of each day and meals bought in the top-right.</p>
     <p><b>Day colour</b> = how your day was, from red (1) to green (10).<br>
        <b>Dot</b> beside each week = your week score (same colours). Tap a dot to see how it was worked out. A ringed dot means the week is still in progress.</p>
     <div class="key-scale" id="keyScale"></div>
@@ -610,6 +603,7 @@ const MONTHS = ['January','February','March','April','May','June','July','August
 const MON_SHORT = MONTHS.map(m => m.slice(0, 3));
 
 /* ---------- Entries ---------- */
+// coffees is no longer used but stays in the data so the Google Sheet columns keep lining up
 function blank(date) { return { date, drinks: 0, meals: 0, coffees: 0, run: false, km: 0, gym: false, rating: 0, updated: 0 }; }
 const WINE_FROM = 3; // this many drinks or more shows 🍷 instead of 🍺
 const drinkEmoji = n => n >= WINE_FROM ? '🍷' : '🍺';
@@ -636,7 +630,7 @@ const fmt = n => String(Math.round(n * 10) / 10);
 function firstEntryDate() {
   const ds = Object.keys(entries).filter(d => {
     const e = entries[d];
-    return e.drinks || e.meals || e.coffees || e.run || e.gym || e.rating;
+    return e.drinks || e.meals || e.run || e.gym || e.rating;
   }).sort();
   return ds[0] || null;
 }
@@ -704,7 +698,6 @@ function renderToday() {
 
   setInput($('f-drinks'), e.drinks);
   setInput($('f-meals'), e.meals);
-  setInput($('f-coffees'), e.coffees);
   setInput($('f-km'), e.km);
   $('f-run').classList.toggle('on', !!e.run);
   $('f-gym').classList.toggle('on', !!e.gym);
@@ -800,16 +793,15 @@ function flashSaved() {
 /* ---------- Calendar tab ---------- */
 let calMonth = (() => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1); })();
 
-// Top row: run & gym (bigger). Bottom row: drinks, coffee, meals.
+// Run & gym under the date; tiny drink (top-left) and meal (top-right) in the corners
 function emojisFor(e) {
-  const top = [], bot = [];
+  const top = [];
   if (e.run) top.push('👟');
   if (e.gym) top.push('🏋️');
-  if (e.drinks > 0) bot.push(drinkEmoji(e.drinks));
-  if (e.coffees > 0) bot.push('☕');
-  if (e.meals > 0) bot.push('🍔');
   const wrap = l => l.map(x => `<span>${x}</span>`).join('');
-  return `<span class="emo-top">${wrap(top)}</span><span class="emo-bot">${wrap(bot)}</span>`;
+  return `<span class="emo-top">${wrap(top)}</span>`
+    + (e.drinks > 0 ? `<span class="corner tl">${drinkEmoji(e.drinks)}</span>` : '')
+    + (e.meals > 0 ? `<span class="corner tr">🍔</span>` : '');
 }
 
 function renderCalendar() {
@@ -869,7 +861,7 @@ let sumMode = readJSON('habit-tracker:summary-mode', 'month');
 
 function summarise(fromStr, toStr) {
   const t = todayStr(), first = firstEntryDate();
-  const S = { drinks: 0, drinkDays: 0, afDays: 0, runs: 0, km: 0, gym: 0, active: 0, days: 0, coffees: 0, meals: 0, ratingSum: 0, rated: 0 };
+  const S = { drinks: 0, drinkDays: 0, afDays: 0, runs: 0, km: 0, gym: 0, active: 0, days: 0, meals: 0, ratingSum: 0, rated: 0 };
   for (let d = parseYmd(fromStr); ymd(d) <= toStr && ymd(d) <= t; d = addDays(d, 1)) {
     const ds = ymd(d), e = getEntry(ds);
     if (e.drinks > 0) { S.drinks += e.drinks; S.drinkDays++; }
@@ -878,7 +870,6 @@ function summarise(fromStr, toStr) {
     if (e.gym) S.gym++;
     if (e.run || e.gym) S.active++;
     S.days++;
-    S.coffees += e.coffees || 0;
     S.meals += e.meals || 0;
     if (e.rating) { S.ratingSum += e.rating; S.rated++; }
   }
@@ -926,7 +917,7 @@ $('nextMonth').addEventListener('click', () => { calMonth = new Date(calMonth.ge
    Each part scores 0 (worst) → 1 (perfect). Weighted total × 10 = week score.
    Tweak the numbers in WEEK_RULES to change how weeks are judged. */
 const WEEK_RULES = {
-  weights: { exercise: 0.40, alcohol: 0.30, meals: 0.20, coffees: 0.10 },
+  weights: { exercise: 0.45, alcohol: 0.35, meals: 0.20 },
   exerciseTarget: 5,        // runs + gym sessions for a perfect score
   exerciseMaxCredit: 7,     // sessions above target (up to this many) earn bonus that can offset other areas
   exerciseBonusRate: 0.5,   // each extra session counts as half a session
@@ -936,8 +927,6 @@ const WEEK_RULES = {
   weekendDrinksWorst: 10,   // this many or more = worst
   mealsPerfect: 2,          // 2 or fewer = perfect ("less than 3")
   mealsWorst: 10,
-  coffeesPerfect: 0,
-  coffeesWorst: 5,
 };
 
 const clamp01 = x => Math.max(0, Math.min(1, x));
@@ -950,7 +939,7 @@ function weekScore(monday) {
   const mondayStr = ymd(monday);
   if (!first || mondayStr > t || ymd(addDays(monday, 6)) < first) return null;
 
-  let sessions = 0, weekdayDrinkDays = 0, weekendDrinks = 0, weekdayDrinks = 0, meals = 0, coffees = 0, elapsed = 0;
+  let sessions = 0, weekdayDrinkDays = 0, weekendDrinks = 0, weekdayDrinks = 0, meals = 0, elapsed = 0;
   for (let i = 0; i < 7; i++) {
     const d = addDays(monday, i), ds = ymd(d);
     if (ds > t) break;
@@ -960,7 +949,6 @@ function weekScore(monday) {
     if (R.weekendDays.includes(d.getDay())) weekendDrinks += e.drinks || 0;
     else if (e.drinks > 0) { weekdayDrinkDays++; weekdayDrinks += e.drinks; }
     meals += e.meals || 0;
-    coffees += e.coffees || 0;
   }
   const inProgress = elapsed < 7;
 
@@ -974,17 +962,16 @@ function weekScore(monday) {
   const weekend = lerpDown(weekendDrinks, R.weekendDrinksPerfect, R.weekendDrinksWorst);
   const alcohol = (weeknight + weekend) / 2;
   const mealsS = lerpDown(meals, R.mealsPerfect, R.mealsWorst);
-  const coffeesS = lerpDown(coffees, R.coffeesPerfect, R.coffeesWorst);
 
   const W = R.weights;
-  const total = Math.min(1, exercise * W.exercise + alcohol * W.alcohol + mealsS * W.meals + coffeesS * W.coffees);
-  // Points out of 10 (exercise 4, alcohol 3, meals 2, coffee 1). Lowest shown score is 1 to match the day scale.
+  const total = Math.min(1, exercise * W.exercise + alcohol * W.alcohol + mealsS * W.meals);
+  // Points out of 10 (exercise 4.5, alcohol 3.5, meals 2). Lowest shown score is 1 to match the day scale.
   const score = Math.max(1, Math.min(10, Math.round(10 * total)));
 
   return {
     score, inProgress, elapsed,
-    parts: { exercise, alcohol, weeknight, weekend, meals: mealsS, coffees: coffeesS },
-    raw: { sessions, weekdayDrinkDays, weekdayDrinks, weekendDrinks, meals, coffees },
+    parts: { exercise, alcohol, weeknight, weekend, meals: mealsS },
+    raw: { sessions, weekdayDrinkDays, weekdayDrinks, weekendDrinks, meals },
   };
 }
 
@@ -1013,8 +1000,8 @@ function showWeek(monday) {
     </div>
     ${part('🏃 Exercise', p.exercise, W.exercise, `${r.sessions} session${r.sessions === 1 ? '' : 's'} (runs + gym) · target ${R.exerciseTarget}${bonus}`)}
     ${(() => {
-      const otherW = W.alcohol + W.meals + W.coffees;
-      const otherScore = (p.alcohol * W.alcohol + p.meals * W.meals + p.coffees * W.coffees) / otherW;
+      const otherW = W.alcohol + W.meals;
+      const otherScore = (p.alcohol * W.alcohol + p.meals * W.meals) / otherW;
       return `<div class="wk-part">
         <div class="top"><span>Other habits</span><span>${pts(otherScore, otherW)} / ${fmt(otherW * 10)} pts</span></div>
         <div class="bar"><div style="width:${otherScore * 100}%;background:${ratingColour(1 + Math.round(9 * otherScore))}"></div></div>
@@ -1023,7 +1010,6 @@ function showWeek(monday) {
       <div id="wkMoreBody" hidden>
         ${part('🍺 Alcohol', p.alcohol, W.alcohol, `Weeknights drinking: ${r.weekdayDrinkDays} (Mon–Thu) · weekend drinks: ${fmt(r.weekendDrinks)} (Fri–Sun, perfect ≤ ${R.weekendDrinksPerfect})`)}
         ${part('🍔 Meals bought', p.meals, W.meals, `${r.meals} bought · perfect ≤ ${R.mealsPerfect}, worst ${R.mealsWorst}+`)}
-        ${part('☕ Takeaway coffees', p.coffees, W.coffees, `${r.coffees} bought · perfect ${R.coffeesPerfect}, worst ${R.coffeesWorst}+`)}
       </div>`;
     })()}
     <div class="btns"><button class="btn" id="weekClose">Done</button></div>`;
@@ -1209,18 +1195,17 @@ function renderStats() {
   }
 
   let days = 0, drinks = 0, drinkDays = 0, afRun = 0, afBest = 0;
-  let runs = 0, km = 0, longest = 0, gym = 0, coffees = 0, meals = 0, rSum = 0, rCount = 0, bestDays = 0;
+  let runs = 0, km = 0, longest = 0, gym = 0, meals = 0, rSum = 0, rCount = 0, bestDays = 0;
   const months = {};
   for (let d = parseYmd(startStr); ymd(d) <= endStr; d = addDays(d, 1)) {
     const ds = ymd(d), e = getEntry(ds), mo = d.getMonth();
-    const M = months[mo] || (months[mo] = { drinks: 0, coffees: 0, meals: 0, runs: 0, km: 0, gym: 0 });
+    const M = months[mo] || (months[mo] = { drinks: 0, meals: 0, runs: 0, km: 0, gym: 0 });
     days++;
     if (e.drinks > 0) { drinks += e.drinks; drinkDays++; afRun = 0; M.drinks += e.drinks; }
     else { afRun++; afBest = Math.max(afBest, afRun); }
     if (e.run) { runs++; km += e.km || 0; longest = Math.max(longest, e.km || 0); M.runs++; M.km += e.km || 0; }
     if (e.gym) { gym++; M.gym++; }
     if (e.rating) { rSum += e.rating; rCount++; if (e.rating >= 8) bestDays++; }
-    coffees += e.coffees || 0; M.coffees += e.coffees || 0;
     meals += e.meals || 0; M.meals += e.meals || 0;
   }
   const weeks = Math.max(days / 7, 1);
@@ -1255,7 +1240,7 @@ function renderStats() {
   }).join('');
   const moreRows = Object.keys(months).map(Number).sort((a, b) => a - b).map(mo => {
     const M = months[mo];
-    return `<tr><td>${MON_SHORT[mo]}</td><td>${fmt(M.drinks)}</td><td>${M.meals}</td><td>${M.coffees}</td></tr>`;
+    return `<tr><td>${MON_SHORT[mo]}</td><td>${fmt(M.drinks)}</td><td>${M.meals}</td></tr>`;
   }).join('');
 
   body.innerHTML = `
@@ -1316,18 +1301,18 @@ function renderStats() {
         </div>
       </div>
       <div class="card">
-        <h2>🍔 Spending habits</h2>
+        <h2>🍔 Meals bought</h2>
         <div class="grid">
           ${stat(meals, 'meals bought')}
-          ${stat(coffees, 'takeaway coffees')}
+          ${stat(fmt(meals / weeks), 'average per week')}
         </div>
       </div>
       <div class="card">
         <h2>Food and drink by month</h2>
         <table>
-          <thead><tr><th></th><th>🍺</th><th>🍔</th><th>☕</th></tr></thead>
+          <thead><tr><th></th><th>🍺</th><th>🍔</th></tr></thead>
           <tbody>${moreRows}</tbody>
-          <tfoot><tr><td>Total</td><td>${fmt(drinks)}</td><td>${meals}</td><td>${coffees}</td></tr></tfoot>
+          <tfoot><tr><td>Total</td><td>${fmt(drinks)}</td><td>${meals}</td></tr></tfoot>
         </table>
       </div>
     </div>
@@ -1456,10 +1441,10 @@ $('disconnectBtn').addEventListener('click', () => {
 });
 
 $('exportBtn').addEventListener('click', async () => {
-  const header = 'Date,Day rating,Standard drinks,Meals bought,Takeaway coffees,Run,Run km,Gym';
+  const header = 'Date,Day rating,Standard drinks,Meals bought,Run,Run km,Gym';
   const lines = Object.keys(entries).sort().map(d => {
     const e = entries[d];
-    return [d, e.rating || '', e.drinks, e.meals, e.coffees, e.run ? 'Yes' : 'No', e.km || 0, e.gym ? 'Yes' : 'No'].join(',');
+    return [d, e.rating || '', e.drinks, e.meals, e.run ? 'Yes' : 'No', e.km || 0, e.gym ? 'Yes' : 'No'].join(',');
   });
   const csv = [header, ...lines].join('\n');
   const name = `habits-${todayStr()}.csv`;

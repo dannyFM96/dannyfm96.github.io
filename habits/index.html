@@ -719,7 +719,7 @@
 
 <script>
 // Bump this with every update so you can check which version your phone has loaded (⚙︎ menu)
-const APP_VERSION = '30 Nov 2026, 11:08 pm';
+const APP_VERSION = '1 Dec 2026, 6:27 am';
 /* ---------- Storage ---------- */
 const KEY_DATA = 'habit-tracker:entries';
 const KEY_DIRTY = 'habit-tracker:dirty';
@@ -1084,8 +1084,10 @@ $('jumpToday').addEventListener('click', () => { viewDate = todayStr(); renderTo
    Gym: 3+ sessions = level up, 2 = stay, 0–1 = level down.
    Run: 2+ runs = level up, 0–1 = level down. */
 const LEVEL_RULES = {
-  gym: { up: 3, keep: 2, field: 'gym', icon: '🏋️', name: 'Gym', unit: ['session', 'sessions'] },
-  run: { up: 2, keep: 2, field: 'run', icon: '👟', name: 'Running', unit: ['run', 'runs'] },
+  // Gym counts sessions: 3+ up, 2 stay, 0–1 down
+  gym: { up: 3, keep: 2, measure: 'count', field: 'gym', icon: '🏋️', name: 'Gym', unit: ['session', 'sessions'] },
+  // Running counts total km for the week: 8+ up, 6–7.99 stay, under 6 down
+  run: { up: 8, keep: 6, measure: 'km', field: 'run', icon: '👟', name: 'Running', unit: ['km', 'km'] },
 };
 const MAX_LEVEL = 100;
 // Colour for each band of 5 levels (1–4, 5–9, 10–14 …); the last one carries on to 100
@@ -1114,14 +1116,17 @@ const LEVEL_COLOURS = [
 ];
 const levelColour = lv => LEVEL_COLOURS[Math.min(LEVEL_COLOURS.length - 1, Math.floor(lv / 5))];
 const mondayOf = d => addDays(new Date(d.getFullYear(), d.getMonth(), d.getDate()), -((d.getDay() + 6) % 7));
-function countWeek(monday, field, upTo) {
+// A week's total for one level: number of gym sessions, or km run
+function countWeek(monday, R, upTo) {
   let n = 0;
   for (let i = 0; i < 7; i++) {
     const ds = ymd(addDays(monday, i));
     if (upTo && ds > upTo) break;
-    if (getEntry(ds)[field]) n++;
+    const e = getEntry(ds);
+    if (R.measure === 'km') { if (e.run) n += Number(e.km) || 0; }
+    else if (e[R.field]) n++;
   }
-  return n;
+  return Math.round(n * 100) / 100;
 }
 function computeLevels() {
   const out = {};
@@ -1134,14 +1139,14 @@ function computeLevels() {
       let mon = mondayOf(parseYmd(first));
       if (ymd(mon) !== first) mon = addDays(mon, 7);
       for (; ymd(addDays(mon, 6)) < t; mon = addDays(mon, 7)) {
-        const n = countWeek(mon, R.field);
+        const n = countWeek(mon, R);
         const delta = n >= R.up ? 1 : n >= R.keep ? 0 : -1;
         const before = level;
         level = Math.max(1, Math.min(MAX_LEVEL, level + delta));
         history.push({ monday: new Date(mon), n, change: level - before });
       }
     }
-    out[key] = { level, history, thisWeek: countWeek(mondayOf(new Date()), R.field, t) };
+    out[key] = { level, history, thisWeek: countWeek(mondayOf(new Date()), R, t) };
   }
   return out;
 }
@@ -1181,20 +1186,22 @@ function renderPlayer() {
 
 function showLevel(key) {
   const R = LEVEL_RULES[key], L = computeLevels()[key];
-  const n = L.thisWeek;
+  const n = L.thisWeek, km = R.measure === 'km';
+  const km2 = v => String(Math.round(v * 100) / 100);   // up to 2 decimals so 7.99 doesn't show as 8
+  const amt = v => km ? `${km2(v)} km` : `${fmt(v)}`;
   const status = n >= R.up ? 'On track to level up ✅'
-    : n >= R.keep ? `${R.up - n} more to level up`
-    : `${R.keep - n} more to keep your level${R.up !== R.keep ? `, ${R.up - n} to level up` : ''}`;
+    : n >= R.keep ? `${amt(R.up - n)} more to level up`
+    : `${amt(R.keep - n)} more to keep your level, ${amt(R.up - n)} to level up`;
   const fmtD = d => d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
   const hist = L.history.slice(-8).reverse().map(h =>
-    `<span>${fmtD(h.monday)} · <b>${h.n}</b> ${h.change > 0 ? '⬆️' : h.change < 0 ? '⬇️' : '➖'}</span>`).join('');
-  const rules = R.up === R.keep
-    ? `${R.up}+ ${R.unit[1]} in a week: level up<br>${R.up - 1} or fewer: level down`
+    `<span>${fmtD(h.monday)} · <b>${km ? km2(h.n) + ' km' : h.n}</b> ${h.change > 0 ? '⬆️' : h.change < 0 ? '⬇️' : '➖'}</span>`).join('');
+  const rules = km
+    ? `${R.up}+ km in a week: level up<br>${R.keep}–${R.up - 0.01} km: stay the same<br>Under ${R.keep} km: level down`
     : `${R.up}+ ${R.unit[1]} in a week: level up<br>${R.keep}: stay the same<br>${R.keep - 1} or fewer: level down`;
   $('levelSheet').innerHTML = `
     <div class="day-head">
       <div class="big" style="background:${levelColour(L.level)}">${L.level}</div>
-      <div><h2>${R.icon} ${R.name} · Lv ${L.level}</h2><p>This week: ${n} ${n === 1 ? R.unit[0] : R.unit[1]}. ${status}</p></div>
+      <div><h2>${R.icon} ${R.name} · Lv ${L.level}</h2><p>This week: ${km ? amt(n) : `${n} ${n === 1 ? R.unit[0] : R.unit[1]}`}. ${status}</p></div>
     </div>
     <div class="day-list"><div class="day-item"><span class="nm" style="font-weight:500;color:var(--muted);font-size:14px;line-height:1.6">${rules}</span></div></div>
     ${hist ? `<div class="dinner-h">Recent weeks</div><div class="lv-hist">${hist}</div>` : ''}

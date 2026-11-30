@@ -502,7 +502,6 @@
     <div class="card" id="weekCard">
       <div class="wp-head">
         <h2 id="wpTitle">This week</h2>
-        <button class="wp-score" id="wpScore" aria-label="Week score breakdown"></button>
       </div>
       <div class="wp-grid" id="wpBody"></div>
     </div>
@@ -1122,13 +1121,6 @@ function renderWeekProgress() {
   const r = ws ? ws.raw : { sessions: 0 };
   const S = summarise(ymd(monday), ymd(addDays(monday, 6)));
 
-  const btn = $('wpScore');
-  if (ws) {
-    btn.hidden = false;
-    btn.textContent = `${ws.score}/10${ws.inProgress ? ' so far' : ''}`;
-    btn.style.background = ratingColour(ws.score);
-    btn.onclick = () => showWeek(monday);
-  } else btn.hidden = true;
 
   // fill = share of the way to "worst"; colour = how that area is scoring; mark = perfect limit
   const item = (label, value, unit, fill, colour, mark, full) => `

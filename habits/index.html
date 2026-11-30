@@ -146,6 +146,9 @@
   .day .num { font-size: clamp(13px, 3.4cqw, 17px); font-weight: 600; color: var(--muted); }
   .day { position: relative; }
   .day .emo-top { display: flex; justify-content: center; width: 100%; }
+  .day .km-tag { font-size: clamp(7px, 1.9cqw, 10.5px); font-weight: 700; line-height: 1; opacity: .85; margin-top: -1px; }
+  .day:not(.rated) .km-tag { color: var(--muted); }
+  .day.rated .km-tag { color: rgba(20,22,29,.85); }
   .day .corner { position: absolute; top: 3px; font-size: clamp(6.5px, 1.7cqw, 10px); line-height: 1; }
   .day .corner.tl { left: 3px; }
   .day .corner.tr { right: 3px; }
@@ -423,6 +426,10 @@
   .jump-today { display: block; margin: 4px auto 0; }
   .jump-today[hidden] { display: none; }
 
+  .set-row { display: flex; align-items: center; gap: 12px; padding: 10px 0; }
+  .set-row + .set-row { border-top: 1px solid var(--line); }
+  .set-row span { flex: 1; font-size: 15.5px; font-weight: 600; }
+  .set-list { background: var(--card2); border-radius: 16px; padding: 2px 14px; margin: 10px 0 6px; }
   .app-version { text-align: center; color: var(--muted); font-size: 12px; margin: 14px 0 0; }
 
   /* Past day overview */
@@ -606,6 +613,12 @@
       <button class="btn danger" id="disconnectBtn">Disconnect sheet</button>
     </div>
 
+    <h2 style="margin-top:24px">Calendar</h2>
+    <div class="set-list">
+      <div class="set-row"><span>🍺 Show drinks</span><button class="check" id="showDrinks" aria-label="Show drinks on the calendar">✓</button></div>
+      <div class="set-row"><span>🍔 Show takeaway</span><button class="check" id="showTakeaway" aria-label="Show takeaway on the calendar">✓</button></div>
+    </div>
+
     <h2 style="margin-top:24px">Calendar key</h2>
     <div class="key">
       <div><span class="k-big">👟</span>Run</div>
@@ -628,7 +641,7 @@
 
 <script>
 // Bump this with every update so you can check which version your phone has loaded (⚙︎ menu)
-const APP_VERSION = '30 Nov 2026, 10:15 pm';
+const APP_VERSION = '30 Nov 2026, 10:25 pm';
 /* ---------- Storage ---------- */
 const KEY_DATA = 'habit-tracker:entries';
 const KEY_DIRTY = 'habit-tracker:dirty';
@@ -915,9 +928,24 @@ function emojisFor(e) {
   if (e.gym) top.push('🏋️');
   const wrap = l => l.map(x => `<span>${x}</span>`).join('');
   return `<span class="emo-top">${wrap(top)}</span>`
-    + (e.drinks > 0 ? `<span class="corner tl">${drinkEmoji(e.drinks)}</span>` : '')
-    + (e.meals > 0 ? `<span class="corner tr">🍔</span>` : '');
+    + (e.run && e.km > 0 ? `<span class="km-tag">${fmt(e.km)} km</span>` : '')
+    + (calShow.drinks && e.drinks > 0 ? `<span class="corner tl">${drinkEmoji(e.drinks)}</span>` : '')
+    + (calShow.takeaway && e.meals > 0 ? `<span class="corner tr">🍔</span>` : '');
 }
+
+// Calendar display settings (⚙︎ menu), saved on this phone
+let calShow = { drinks: true, takeaway: true, ...readJSON('habit-tracker:calendar-show', {}) };
+function renderCalSettings() {
+  $('showDrinks').classList.toggle('on', calShow.drinks);
+  $('showTakeaway').classList.toggle('on', calShow.takeaway);
+}
+['showDrinks', 'showTakeaway'].forEach(id => $(id).addEventListener('click', () => {
+  const key = id === 'showDrinks' ? 'drinks' : 'takeaway';
+  calShow[key] = !calShow[key];
+  writeJSON('habit-tracker:calendar-show', calShow);
+  renderCalSettings();
+  if (currentTab === 'calendar') renderCalendar();
+}));
 
 function renderCalendar() {
   const y = calMonth.getFullYear(), m = calMonth.getMonth();
@@ -1602,6 +1630,8 @@ $('keyScale').innerHTML = Array.from({ length: 10 }, (_, i) =>
   `<div style="background:${ratingColour(i + 1)}">${i + 1}</div>`).join('');
 
 $('appVersion').textContent = `Updated ${APP_VERSION}`;
+
+renderCalSettings();
 
 /* ---------- Start ---------- */
 window.addEventListener('online', () => sync(false));

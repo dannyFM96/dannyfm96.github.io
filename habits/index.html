@@ -432,11 +432,22 @@
   .set-list { background: var(--card2); border-radius: 16px; padding: 2px 14px; margin: 10px 0 6px; }
   .app-version { text-align: center; color: var(--muted); font-size: 12px; margin: 14px 0 0; }
 
-  /* Player bar */
-  header { flex-wrap: wrap; row-gap: 8px; }
-  .player { flex-basis: 100%; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+  /* Player panel */
+  header { position: static; background: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
+  .player { max-width: 480px; margin: 0 auto; padding: 0 16px 6px; display: flex; flex-direction: column; align-items: flex-start; gap: 7px; }
+  @media (min-width: 520px) { .player { max-width: 600px; } }
+  @media (min-width: 700px) { .player { max-width: 720px; } }
   .p-row { display: flex; align-items: center; gap: 8px; max-width: 100%; }
-  .lv-row { gap: 6px; }
+  .lv-row { flex-direction: column; align-items: stretch; gap: 5px; width: 104px; }
+  /* Wide screens (e.g. iPhone Duo open): panel stays put on the left, beside the content */
+  @media (min-width: 860px) {
+    body { padding-left: 150px; }
+    .player { position: fixed; z-index: 4; left: max(16px, env(safe-area-inset-left)); top: calc(env(safe-area-inset-top) + 18px);
+      width: 122px; max-width: none; margin: 0; padding: 0; }
+    .player .p-row:first-child { flex-direction: column; align-items: flex-start; gap: 6px; }
+    .player .avatar { width: 46px; height: 46px; font-size: 18px; }
+    .lv-row { width: 112px; }
+  }
   .avatar { width: 32px; height: 32px; border-radius: 50%; overflow: hidden; flex: none; padding: 0; border: 2px solid var(--green);
     background: var(--card2); display: flex; align-items: center; justify-content: center;
     font-family: var(--round); font-weight: 800; font-size: 14px; color: var(--text); }
@@ -502,7 +513,8 @@
   <h1 id="pageTitle">Habit Tracker</h1>
   <button class="pill" id="statusPill"><span class="dot" id="statusDot"></span><span id="statusText">On phone</span></button>
   <button class="icon-btn" id="settingsBtn" aria-label="Settings"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
-  <div class="player">
+</header>
+<aside class="player" id="player">
     <div class="p-row">
       <button class="avatar" id="avatarBtn" aria-label="Change profile"><img id="avatarImg" alt="" hidden><span id="avatarInitial">D</span></button>
       <span class="pname" id="playerName">danny</span>
@@ -511,8 +523,7 @@
       <button class="lvl" id="lvlGym" aria-label="Gym level"><span class="lv-top"><span>🏋️</span>Lv <b id="lvGymN">1</b></span><span class="lv-bar"><i id="lvGymBar"></i></span></button>
       <button class="lvl" id="lvlRun" aria-label="Running level"><span class="lv-top"><span>👟</span>Lv <b id="lvRunN">1</b></span><span class="lv-bar"><i id="lvRunBar"></i></span></button>
     </div>
-  </div>
-</header>
+</aside>
 <div class="toast" id="toast" hidden></div>
 
 <main>
@@ -703,7 +714,7 @@
 
 <script>
 // Bump this with every update so you can check which version your phone has loaded (⚙︎ menu)
-const APP_VERSION = '30 Nov 2026, 10:52 pm';
+const APP_VERSION = '30 Nov 2026, 11:00 pm';
 /* ---------- Storage ---------- */
 const KEY_DATA = 'habit-tracker:entries';
 const KEY_DIRTY = 'habit-tracker:dirty';
@@ -1135,7 +1146,7 @@ function toast(msg) {
   const el = $('toast');
   el.textContent = msg; el.hidden = false;
   el.style.whiteSpace = 'pre-line';
-  el.style.top = (document.querySelector('header').getBoundingClientRect().bottom + 10) + 'px';
+  el.style.top = 'calc(env(safe-area-inset-top) + 16px)';
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { el.hidden = true; }, 3200);
 }

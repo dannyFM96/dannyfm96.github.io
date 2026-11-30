@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Spin">
+<meta name="theme-color" content="#1b1d2a">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<title>Spin the Wheel</title>
+<style>
+  :root {
+    --bg: #1b1d2a;
+    --card: #262938;
+    --text: #f5f5f7;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: calc(env(safe-area-inset-top) + 24px) 16px calc(env(safe-area-inset-bottom) + 40px);
+  }
+  h1 { margin: 0 0 16px; font-size: 26px; letter-spacing: .5px; }
+
+  .wheel-wrap {
+    position: relative;
+    width: min(85vw, 340px);
+    aspect-ratio: 1;
+    margin-bottom: 20px;
+  }
+  .pointer {
+    position: absolute;
+    top: -6px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 0; height: 0;
+    border-left: 16px solid transparent;
+    border-right: 16px solid transparent;
+    border-top: 30px solid #ffd43b;
+    filter: drop-shadow(0 2px 3px rgba(0,0,0,.5));
+    z-index: 2;
+  }
+  #wheel {
+    width: 100%;
+    height: 100%;
+    transform: rotate(0deg);
+    transition: transform 4.5s cubic-bezier(.12,.67,.12,1);
+    filter: drop-shadow(0 6px 16px rgba(0,0,0,.45));
+  }
+  #wheel text {
+    font-weight: 700;
+    fill: #fff;
+    text-anchor: middle;
+    dominant-baseline: middle;
+    paint-order: stroke;
+    stroke: rgba(0,0,0,.25);
+    stroke-width: 2px;
+  }
+
+  .result {
+    min-height: 44px;
+    font-size: 24px;
+    font-weight: 700;
+    text-align: center;
+    margin-bottom: 16px;
+    opacity: 0;
+    transform: scale(.8);
+    transition: opacity .3s, transform .3s;
+  }
+  .result.show { opacity: 1; transform: scale(1); }
+
+  .fields {
+    width: 100%;
+    max-width: 340px;
+    display: grid;
+    gap: 10px;
+    margin-bottom: 10px;
+  }
+  .field {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: var(--card);
+    border-radius: 12px;
+    padding: 8px 8px 8px 12px;
+  }
+  .swatch { width: 18px; height: 18px; border-radius: 50%; flex: none; }
+  .field input {
+    flex: 1;
+    min-width: 0;
+    background: transparent;
+    border: none;
+    outline: none;
+    color: var(--text);
+    font-size: 17px;
+    padding: 6px 0;
+  }
+
+  .buttons { display: flex; gap: 12px; width: 100%; max-width: 340px; }
+  button {
+    flex: 1;
+    border: none;
+    border-radius: 14px;
+    padding: 14px;
+    font-size: 18px;
+    font-weight: 700;
+    color: #fff;
+    cursor: pointer;
+    transition: transform .1s, opacity .2s;
+  }
+  button:active { transform: scale(.96); }
+  button:disabled { opacity: .45; }
+  #spinBtn { background: #40c057; }
+  #resetBtn { background: #495057; }
+
+  button.remove {
+    flex: none;
+    width: 34px; height: 34px;
+    padding: 0;
+    border-radius: 10px;
+    background: #3a3e52;
+    font-size: 22px;
+    line-height: 1;
+  }
+  button.remove:disabled { opacity: .2; }
+  #addBtn {
+    width: 100%;
+    max-width: 340px;
+    flex: none;
+    margin-bottom: 18px;
+    background: transparent;
+    border: 2px dashed #464a60;
+    font-size: 16px;
+    padding: 11px;
+  }
+</style>
+</head>
+<body>
+  <h1>Spin the Wheel</h1>
+
+  <div class="wheel-wrap">
+    <div class="pointer"></div>
+    <svg id="wheel" viewBox="0 0 300 300"></svg>
+  </div>
+
+  <div id="result" class="result"></div>
+
+  <div class="fields" id="fields"></div>
+  <button id="addBtn">+ Add option</button>
+
+  <div class="buttons">
+    <button id="spinBtn">Spin</button>
+    <button id="resetBtn">Reset</button>
+  </div>
+
+<script>
+  const COLORS = ['#ff6b6b', '#4dabf7', '#51cf66', '#cc5de8', '#ff922b', '#20c997', '#f06595', '#5c7cfa'];
+  const STORE_KEY = 'spin-the-wheel-options';
+  const SVG_NS = 'http://www.w3.org/2000/svg';
+  const CX = 150, CY = 150, R = 142;
+
+  const wheel = document.getElementById('wheel');
+  const fields = document.getElementById('fields');
+  const addBtn = document.getElementById('addBtn');
+  const spinBtn = document.getElementById('spinBtn');
+  const resetBtn = document.getElementById('resetBtn');
+  const result = document.getElementById('result');
+
+  // Starts with 2 options; remembers your list between visits
+  let options = ['Option 1', 'Option 2'];
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORE_KEY));
+    if (Array.isArray(saved) && saved.length >= 2) options = saved.map(String);
+  } catch (e) {}
+
+  let rotation = 0;
+  let spinning = false;
+  let winner = null;
+  let labelEls = [];
+
+  function save() {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(options)); } catch (e) {}
+  }
+
+  function nameOf(i) {
+    return (options[i] || '').trim() || ('Option ' + (i + 1));
+  }
+
+  // Avoid the last slice sharing a colour with the first one next to it
+  function colorOf(i) {
+    const n = options.length;
+    if (i === n - 1 && n > 1 && i % COLORS.length === 0) return COLORS[1];
+    return COLORS[i % COLORS.length];
+  }
+
+  // Angle 0 = top (12 o'clock), increasing clockwise
+  function point(angleDeg, radius) {
+    const a = (angleDeg - 90) * Math.PI / 180;
+    return [CX + radius * Math.cos(a), CY + radius * Math.sin(a)];
+  }
+
+  function el(tag, attrs) {
+    const e = document.createElementNS(SVG_NS, tag);
+    for (const k in attrs) e.setAttribute(k, attrs[k]);
+    return e;
+  }
+
+  // Rebuild the wheel slices from the options list
+  function drawWheel() {
+    const n = options.length;
+    const slice = 360 / n;
+    wheel.innerHTML = '';
+    labelEls = [];
+
+    for (let i = 0; i < n; i++) {
+      const start = i * slice, end = start + slice;
+      const [x1, y1] = point(start, R);
+      const [x2, y2] = point(end, R);
+      const large = slice > 180 ? 1 : 0;
+      wheel.appendChild(el('path', {
+        d: `M${CX},${CY} L${x1},${y1} A${R},${R} 0 ${large},1 ${x2},${y2} Z`,
+        fill: colorOf(i)
+      }));
+    }
+
+    wheel.appendChild(el('circle', { cx: CX, cy: CY, r: R, fill: 'none', stroke: '#fff', 'stroke-width': 5 }));
+    for (let i = 0; i < n; i++) {
+      const [x, y] = point(i * slice, R);
+      wheel.appendChild(el('line', { x1: CX, y1: CY, x2: x, y2: y, stroke: '#fff', 'stroke-width': 4 }));
+    }
+
+    const textR = n <= 2 ? 72 : 88;
+    for (let i = 0; i < n; i++) {
+      const mid = i * slice + slice / 2;
+      const [tx, ty] = point(mid, textR);
+      // Text runs along the slice; flip on the left side so it's never upside down
+      const angle = mid <= 180 ? mid - 90 : mid + 90;
+      const t = el('text', { x: tx, y: ty, transform: `rotate(${angle} ${tx} ${ty})` });
+      wheel.appendChild(t);
+      labelEls.push(t);
+    }
+
+    wheel.appendChild(el('circle', { cx: CX, cy: CY, r: 16, fill: '#fff' }));
+    updateLabels();
+  }
+
+  // Keep wheel labels in sync with the text fields, shrinking long text to fit
+  function updateLabels() {
+    const n = options.length;
+    const slice = 360 / n;
+    const textR = n <= 2 ? 72 : 88;
+    const arcLimit = n <= 2 ? 24 : (textR * slice * Math.PI / 180) * 0.6;
+    const lengthBudget = n <= 2 ? 150 : 115;
+    labelEls.forEach((label, i) => {
+      const text = nameOf(i);
+      label.textContent = text;
+      const size = Math.max(9, Math.min(24, arcLimit, lengthBudget / Math.max(text.length, 1) * 1.6));
+      label.setAttribute('font-size', size);
+    });
+  }
+
+  function renderFields() {
+    fields.innerHTML = '';
+    options.forEach((opt, i) => {
+      const row = document.createElement('div');
+      row.className = 'field';
+
+      const sw = document.createElement('span');
+      sw.className = 'swatch';
+      sw.style.background = colorOf(i);
+
+      const input = document.createElement('input');
+      input.type = 'text';
+      input.value = opt;
+      input.maxLength = 30;
+      input.placeholder = 'Option ' + (i + 1);
+      input.addEventListener('input', () => {
+        options[i] = input.value;
+        save();
+        updateLabels();
+      });
+
+      const remove = document.createElement('button');
+      remove.className = 'remove';
+      remove.textContent = '−';
+      remove.setAttribute('aria-label', 'Remove option');
+      remove.disabled = options.length <= 2 || spinning;
+      remove.addEventListener('click', () => {
+        if (spinning || options.length <= 2) return;
+        options.splice(i, 1);
+        save();
+        clearResult();
+        renderFields();
+        drawWheel();
+      });
+
+      row.append(sw, input, remove);
+      fields.appendChild(row);
+    });
+  }
+
+  addBtn.addEventListener('click', () => {
+    if (spinning) return;
+    options.push('Option ' + (options.length + 1));
+    save();
+    clearResult();
+    renderFields();
+    drawWheel();
+    const inputs = fields.querySelectorAll('input');
+    const last = inputs[inputs.length - 1];
+    last.focus();
+    last.select();
+  });
+
+  function clearResult() {
+    result.classList.remove('show');
+    result.textContent = '';
+  }
+
+  function announce(text) {
+    result.textContent = '🎉 ' + text + '!';
+    result.classList.add('show');
+    try {
+      if ('speechSynthesis' in window) {
+        speechSynthesis.cancel();
+        speechSynthesis.speak(new SpeechSynthesisUtterance(text));
+      }
+    } catch (e) {}
+    try { if (navigator.vibrate) navigator.vibrate(80); } catch (e) {}
+  }
+
+  function setControlsDisabled(disabled) {
+    spinBtn.disabled = disabled;
+    resetBtn.disabled = disabled;
+    addBtn.disabled = disabled;
+    fields.querySelectorAll('button.remove').forEach(b => {
+      b.disabled = disabled || options.length <= 2;
+    });
+  }
+
+  spinBtn.addEventListener('click', () => {
+    if (spinning) return;
+    spinning = true;
+    setControlsDisabled(true);
+    result.classList.remove('show');
+
+    // Pick the winner, then a landing spot inside that slice (away from the dividing lines)
+    const n = options.length;
+    const slice = 360 / n;
+    winner = Math.floor(Math.random() * n);
+    const landAngle = winner * slice + slice * (0.1 + Math.random() * 0.8);
+
+    // Spin forward several full turns, ending with landAngle under the top pointer
+    const base = Math.ceil(rotation / 360) * 360;
+    const extraTurns = 5 + Math.floor(Math.random() * 3);
+    rotation = base + extraTurns * 360 + (360 - landAngle);
+
+    wheel.style.transition = '';
+    wheel.style.transform = 'rotate(' + rotation + 'deg)';
+  });
+
+  wheel.addEventListener('transitionend', () => {
+    if (!spinning) return;
+    spinning = false;
+    setControlsDisabled(false);
+    announce(nameOf(winner));
+  });
+
+  resetBtn.addEventListener('click', () => {
+    if (spinning) return;
+    rotation = 0;
+    winner = null;
+    wheel.style.transition = 'none';
+    wheel.style.transform = 'rotate(0deg)';
+    void wheel.getBoundingClientRect(); // apply instantly before restoring the animation
+    wheel.style.transition = '';
+    clearResult();
+    try { speechSynthesis.cancel(); } catch (e) {}
+  });
+
+  renderFields();
+  drawWheel();
+</script>
+</body>
+</html>

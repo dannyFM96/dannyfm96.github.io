@@ -477,6 +477,8 @@
     font-family: var(--round); font-weight: 800; font-size: 15px; box-shadow: 0 8px 24px rgba(0,0,0,.4);
     max-width: calc(100vw - 32px); width: max-content; text-align: center; line-height: 1.5; border-radius: 18px; }
   .toast[hidden] { display: none; }
+  .xp-bar { height: 8px; border-radius: 4px; background: var(--card2); overflow: hidden; margin: -4px 0 14px; }
+  .xp-bar i { display: block; height: 100%; border-radius: 4px; }
   .lv-hist { display: flex; gap: 6px; margin: 4px 0 14px; flex-wrap: wrap; }
   .lv-hist span { background: var(--card2); border-radius: 10px; padding: 6px 9px; font-size: 12.5px; color: var(--muted); }
   .lv-hist b { color: var(--text); }
@@ -720,7 +722,7 @@
 
 <script>
 // Bump this with every update so you can check which version your phone has loaded (⚙︎ menu)
-const APP_VERSION = '1 Dec 2026, 6:55 am';
+const APP_VERSION = '1 Dec 2026, 9:30 am';
 /* ---------- Storage ---------- */
 const KEY_DATA = 'habit-tracker:entries';
 const KEY_DIRTY = 'habit-tracker:dirty';
@@ -1080,18 +1082,42 @@ function renderCalendar() {
 
 $('jumpToday').addEventListener('click', () => { viewDate = todayStr(); renderToday(); window.scrollTo(0, 0); });
 
-/* ---------- Levels (gamification) ----------
-   Each completed Mon–Sun week moves a level up or down (never below 1):
-   Gym: 3+ sessions = level up, 2 = stay, 0–1 = level down.
-   Run: 2+ runs = level up, 0–1 = level down. */
+/* ---------- Levels (XP) ----------
+   You earn XP for every workout; each level needs a bit more XP than the last
+   (Lv 1→2 needs 45 XP, then +5 more per level). When a Mon–Sun week finishes,
+   a weekly bonus or penalty is added. XP never goes below 0, so the lowest level is 1. */
 const LEVEL_RULES = {
-  // Health counts exercise sessions (each run and each gym visit): 4+ up, 3 stay, 0–2 down.
-  // Drinks override it: over 10 drinks that week = can't level up; over 15 = level down regardless.
-  health: { up: 4, keep: 3, measure: 'sessions', capDrinks: 10, dropDrinks: 15, icon: '❤️', name: 'Health', unit: ['session', 'sessions'], main: true },
-  // Gym counts sessions: 3+ up, 2 stay, 0–1 down
-  gym: { up: 3, keep: 2, measure: 'count', field: 'gym', icon: '🏋️', name: 'Gym', unit: ['session', 'sessions'] },
-  // Running counts total km for the week: 8+ up, 6–7.99 stay, under 6 down
-  run: { up: 8, keep: 6, measure: 'km', field: 'run', icon: '👟', name: 'Running', unit: ['km', 'km'] },
+  health: {
+    icon: '❤️', name: 'Health', main: true,
+    dayXP: e => 20 * ((e.run ? 1 : 0) + (e.gym ? 1 : 0)),
+    week: w => w.sessions >= 4 && w.drinks <= 10 ? { xp: 40, why: '4+ sessions with 10 or fewer drinks' }
+      : w.drinks > 15 ? { xp: -60, why: 'over 15 drinks' }
+      : w.sessions <= 2 ? { xp: -60, why: '2 or fewer sessions' } : null,
+    status: w => w.drinks > 15 ? 'Over 15 drinks this week: −60 XP when it ends.'
+      : w.drinks > 10 ? `Over 10 drinks, so no bonus this week.${w.sessions <= 2 ? ` ${3 - w.sessions} more ${3 - w.sessions === 1 ? 'session avoids' : 'sessions avoid'} −60.` : ''}`
+      : w.sessions >= 4 ? 'On track for the +40 weekly bonus ✅'
+      : `${4 - w.sessions} more ${4 - w.sessions === 1 ? 'session' : 'sessions'} for the +40 bonus${w.sessions <= 2 ? ` (reaching 3 avoids −60)` : ''}.`,
+    earn: ['+20 XP per exercise session (each run and gym visit)'],
+    weekly: ['+40 for 4+ sessions with 10 or fewer drinks', '−60 for 0–2 sessions or over 15 drinks'],
+  },
+  gym: {
+    icon: '🏋️', name: 'Gym',
+    dayXP: e => e.gym ? 30 : 0,
+    week: w => w.gym >= 3 ? { xp: 40, why: '3+ sessions' } : w.gym <= 1 ? { xp: -40, why: '0–1 sessions' } : null,
+    status: w => w.gym >= 3 ? 'On track for the +40 weekly bonus ✅'
+      : `${3 - w.gym} more ${3 - w.gym === 1 ? 'session' : 'sessions'} for the +40 bonus${w.gym <= 1 ? ` (reaching 2 avoids −40)` : ''}.`,
+    earn: ['+30 XP per gym session'],
+    weekly: ['+40 for 3+ sessions', '−40 for 0–1 sessions'],
+  },
+  run: {
+    icon: '👟', name: 'Running',
+    dayXP: e => e.run ? 10 * (Number(e.km) || 0) : 0,
+    week: w => w.km >= 8 ? { xp: 40, why: '8+ km' } : w.km < 6 ? { xp: -40, why: 'under 6 km' } : null,
+    status: w => w.km >= 8 ? 'On track for the +40 weekly bonus ✅'
+      : `${Math.round((8 - w.km) * 100) / 100} km more for the +40 bonus${w.km < 6 ? ` (reaching 6 km avoids −40)` : ''}.`,
+    earn: ['+10 XP per km run'],
+    weekly: ['+40 for 8+ km in the week', '−40 for under 6 km'],
+  },
 };
 const MAX_LEVEL = 100;
 // Colour for each band of 5 levels (1–4, 5–9, 10–14 …); the last one carries on to 100
@@ -1120,54 +1146,60 @@ const LEVEL_COLOURS = [
 ];
 const levelColour = lv => LEVEL_COLOURS[Math.min(LEVEL_COLOURS.length - 1, Math.floor(lv / 5))];
 const mondayOf = d => addDays(new Date(d.getFullYear(), d.getMonth(), d.getDate()), -((d.getDay() + 6) % 7));
-// A week's total for one level: number of gym sessions, or km run
-function countWeek(monday, R, upTo) {
-  let n = 0;
+// XP needed to go from level L to L+1, and total XP needed to reach level L
+const xpToNext = L => 40 + 5 * L;
+const xpAtLevel = L => { let t = 0; for (let k = 1; k < L; k++) t += xpToNext(k); return t; };
+function levelFromXP(xp) {
+  let L = 1;
+  while (L < MAX_LEVEL && xp >= xpAtLevel(L + 1)) L++;
+  return L;
+}
+// One week's totals (optionally only up to a given day)
+function weekStats(monday, from, upTo) {
+  const w = { sessions: 0, gym: 0, km: 0, drinks: 0 };
   for (let i = 0; i < 7; i++) {
     const ds = ymd(addDays(monday, i));
-    if (upTo && ds > upTo) break;
+    if ((from && ds < from) || (upTo && ds > upTo)) continue;
     const e = getEntry(ds);
-    if (R.measure === 'km') { if (e.run) n += Number(e.km) || 0; }
-    else if (R.measure === 'sessions') n += (e.run ? 1 : 0) + (e.gym ? 1 : 0);
-    else if (e[R.field]) n++;
+    w.sessions += (e.run ? 1 : 0) + (e.gym ? 1 : 0);
+    if (e.gym) w.gym++;
+    if (e.run) w.km += Number(e.km) || 0;
+    w.drinks += Number(e.drinks) || 0;
   }
-  return Math.round(n * 100) / 100;
-}
-function weekDrinks(monday, upTo) {
-  let d = 0;
-  for (let i = 0; i < 7; i++) {
-    const ds = ymd(addDays(monday, i));
-    if (upTo && ds > upTo) break;
-    d += Number(getEntry(ds).drinks) || 0;
-  }
-  return d;
-}
-// How a finished week moves a level: +1, 0 or -1
-function weekDelta(R, n, drinks) {
-  let delta = n >= R.up ? 1 : n >= R.keep ? 0 : -1;
-  if (R.capDrinks != null && drinks > R.capDrinks) delta = Math.min(delta, 0);
-  if (R.dropDrinks != null && drinks > R.dropDrinks) delta = -1;
-  return delta;
+  return w;
 }
 function computeLevels() {
   const out = {};
   const first = firstEntryDate(), t = todayStr();
   for (const key of Object.keys(LEVEL_RULES)) {
     const R = LEVEL_RULES[key];
-    let level = 1; const history = [];
+    let xp = 0; const history = [];
+    let thisWeek = { earned: 0, counts: false, stats: weekStats(mondayOf(new Date()), null, t) };
     if (first) {
-      // Start counting from the first full week you logged
-      let mon = mondayOf(parseYmd(first));
-      if (ymd(mon) !== first) mon = addDays(mon, 7);
-      for (; ymd(addDays(mon, 6)) < t; mon = addDays(mon, 7)) {
-        const n = countWeek(mon, R), drinks = weekDrinks(mon);
-        const before = level;
-        level = Math.max(1, Math.min(MAX_LEVEL, level + weekDelta(R, n, drinks)));
-        history.push({ monday: new Date(mon), n, drinks, change: level - before });
+      const firstMon = mondayOf(parseYmd(first));
+      // Weekly bonuses/penalties start from the first full week you logged
+      const firstFull = ymd(firstMon) === first ? firstMon : addDays(firstMon, 7);
+      for (let mon = firstMon; ymd(mon) <= t; mon = addDays(mon, 7)) {
+        const before = levelFromXP(xp);
+        let earned = 0;
+        for (let i = 0; i < 7; i++) {
+          const ds = ymd(addDays(mon, i));
+          if (ds < first || ds > t) continue;
+          earned += R.dayXP(getEntry(ds));
+        }
+        xp += earned;
+        const complete = ymd(addDays(mon, 6)) < t;
+        const stats = weekStats(mon, first, t);
+        let weekly = null;
+        if (complete && mon >= firstFull) { weekly = R.week(stats); if (weekly) xp += weekly.xp; }
+        xp = Math.max(0, xp);
+        if (complete) history.push({ monday: new Date(mon), earned, weekly, change: levelFromXP(xp) - before });
+        else thisWeek = { earned, counts: mon >= firstFull, stats };   // counts: weekly bonus applies to this week
       }
     }
-    const thisMon = mondayOf(new Date());
-    out[key] = { level, history, thisWeek: countWeek(thisMon, R, t), thisDrinks: weekDrinks(thisMon, t) };
+    const level = levelFromXP(xp);
+    const into = xp - xpAtLevel(level), need = level >= MAX_LEVEL ? 0 : xpToNext(level);
+    out[key] = { level, xp, into, need, progress: need ? into / need : 1, history, thisWeek };
   }
   return out;
 }
@@ -1186,11 +1218,11 @@ function renderPlayer() {
   const L = computeLevels();
   $('lvRow').innerHTML = Object.keys(LEVEL_RULES).map(key => {
     const R = LEVEL_RULES[key], lv = L[key].level;
-    const fill = Math.min(1, L[key].thisWeek / R.up) * 100;
+    const fill = Math.min(1, L[key].progress) * 100;   // XP towards the next level
     return `<button class="lvl${R.main ? ' lvl-main' : ''}" data-key="${key}" aria-label="${R.name} level ${lv}" style="--tier:${levelColour(lv)}">
       <span class="lv-top"><span>${R.icon}</span>Lv <b>${lv}</b></span><span class="lv-bar"><i style="width:${fill}%"></i></span></button>`;
   }).join('');
-  // Celebrate (or commiserate) when a new week changes a level
+  // Celebrate (or commiserate) when a level changes
   const seen = readJSON('habit-tracker:levels-seen', null);
   if (seen) {
     const msgs = [];
@@ -1207,27 +1239,26 @@ function renderPlayer() {
 
 function showLevel(key) {
   const R = LEVEL_RULES[key], L = computeLevels()[key];
-  const n = L.thisWeek, km = R.measure === 'km';
-  const km2 = v => String(Math.round(v * 100) / 100);   // up to 2 decimals so 7.99 doesn't show as 8
-  const amt = v => km ? `${km2(v)} km` : `${fmt(v)}`;
-  let status = n >= R.up ? 'On track to level up ✅'
-    : n >= R.keep ? `${amt(R.up - n)} more to level up`
-    : `${amt(R.keep - n)} more to keep your level, ${amt(R.up - n)} to level up`;
-  if (R.dropDrinks != null && L.thisDrinks > R.dropDrinks) status = `Over ${R.dropDrinks} drinks this week, so this level will drop.`;
-  else if (R.capDrinks != null && L.thisDrinks > R.capDrinks) status = `Over ${R.capDrinks} drinks this week, so you can't level up. ` + (n >= R.keep ? 'On track to keep your level.' : `${R.keep - n} more to keep your level.`);
+  const xpf = v => String(Math.round(v));
+  const signed = v => (v > 0 ? '+' : v < 0 ? '−' : '') + xpf(Math.abs(v));
   const fmtD = d => d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
-  const hist = L.history.slice(-8).reverse().map(h =>
-    `<span>${fmtD(h.monday)} · <b>${km ? km2(h.n) + ' km' : h.n}</b>${R.capDrinks != null && h.drinks > R.capDrinks ? ` · ${fmt(h.drinks)} 🍺` : ''} ${h.change > 0 ? '⬆️' : h.change < 0 ? '⬇️' : '➖'}</span>`).join('');
-  let rules = km
-    ? `${R.up}+ km in a week: level up<br>${R.keep}–${R.up - 0.01} km: stay the same<br>Under ${R.keep} km: level down`
-    : `${R.up}+ ${R.unit[1]} in a week: level up<br>${R.keep}: stay the same<br>${R.keep - 1} or fewer: level down`;
-  if (R.measure === 'sessions') rules = `Exercise sessions (each run and gym visit count)<br>${rules}<br>Over ${R.capDrinks} drinks: can't level up<br>Over ${R.dropDrinks} drinks: level down`;
+  const tw = L.thisWeek;
+  const preview = tw.counts ? R.status(tw.stats) : 'Weekly bonuses start from your first full week.';
+  const toNext = L.need ? `${xpf(L.need - L.into)} XP to Lv ${L.level + 1}` : 'Top level';
+  const hist = L.history.slice(-8).reverse().map(h => {
+    const net = h.earned + (h.weekly ? h.weekly.xp : 0);
+    const lv = h.change > 0 ? ` ⬆️${h.change > 1 ? h.change : ''}` : h.change < 0 ? ` ⬇️${h.change < -1 ? -h.change : ''}` : '';
+    return `<span>${fmtD(h.monday)} · <b>${signed(net)} XP</b>${lv}</span>`;
+  }).join('');
   $('levelSheet').innerHTML = `
     <div class="day-head">
       <div class="big" style="background:${levelColour(L.level)}">${L.level}</div>
-      <div><h2>${R.icon} ${R.name} · Lv ${L.level}</h2><p>This week: ${km ? amt(n) : `${n} ${n === 1 ? R.unit[0] : R.unit[1]}`}${R.capDrinks != null ? `, ${fmt(L.thisDrinks)} drinks` : ''}. ${status}</p></div>
+      <div><h2>${R.icon} ${R.name} · Lv ${L.level}</h2>
+        <p>${xpf(L.xp)} XP · ${toNext}<br>This week: ${signed(tw.earned)} XP so far. ${preview}</p></div>
     </div>
-    <div class="day-list"><div class="day-item"><span class="nm" style="font-weight:500;color:var(--muted);font-size:14px;line-height:1.6">${rules}</span></div></div>
+    <div class="xp-bar"><i style="width:${Math.min(1, L.progress) * 100}%;background:${levelColour(L.level)}"></i></div>
+    <div class="day-list"><div class="day-item"><span class="nm" style="font-weight:500;color:var(--muted);font-size:14px;line-height:1.6">
+      ${R.earn.join('<br>')}<br><b style="color:var(--text)">When the week ends</b><br>${R.weekly.join('<br>')}</span></div></div>
     ${hist ? `<div class="dinner-h">Recent weeks</div><div class="lv-hist">${hist}</div>` : ''}
     <div class="btns"><button class="btn" id="levelClose">Done</button></div>`;
   $('levelOverlay').classList.add('open');

@@ -169,6 +169,21 @@
   .wp-bar .fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 4px; }
   .wp-bar .mark { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--text); opacity: .55; border-radius: 1px; }
 
+  .wp-minis { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 2px; }
+  .wp-mini { background: var(--card2); border-radius: 12px; padding: 9px 10px; }
+  .wp-mini .v { font-family: var(--round); font-size: 19px; font-weight: 800; }
+  .wp-mini .k { font-size: 11.5px; color: var(--muted); margin-top: 1px; }
+  .wp-mini .se, .stat .se { font-size: 15px; margin-right: 5px; }
+  .unit-v { font-size: .6em; color: var(--muted); margin-left: 3px; font-weight: 700; }
+
+  /* See more */
+  .more-btn { width: 100%; border: 1px solid var(--line); background: var(--card); color: var(--text);
+    border-radius: 16px; padding: 13px; font-family: var(--round); font-size: 15px; font-weight: 700; margin-bottom: 12px;
+    display: flex; align-items: center; justify-content: center; gap: 8px; }
+  .more-btn .chev { color: var(--muted); transition: transform .2s; }
+  .more-btn[aria-expanded="true"] .chev { transform: rotate(180deg); }
+  .wk-more { border: 0; background: none; color: var(--muted); font-size: 13px; font-weight: 600; padding: 6px 0 0; }
+
   /* Trend charts */
   .chart { position: relative; margin: 4px 0 2px; touch-action: pan-y; }
   .chart svg { display: block; overflow: visible; }
@@ -845,13 +860,15 @@ let sumMode = readJSON('habit-tracker:summary-mode', 'month');
 
 function summarise(fromStr, toStr) {
   const t = todayStr(), first = firstEntryDate();
-  const S = { drinks: 0, drinkDays: 0, afDays: 0, runs: 0, km: 0, gym: 0, coffees: 0, meals: 0, ratingSum: 0, rated: 0 };
+  const S = { drinks: 0, drinkDays: 0, afDays: 0, runs: 0, km: 0, gym: 0, active: 0, days: 0, coffees: 0, meals: 0, ratingSum: 0, rated: 0 };
   for (let d = parseYmd(fromStr); ymd(d) <= toStr && ymd(d) <= t; d = addDays(d, 1)) {
     const ds = ymd(d), e = getEntry(ds);
     if (e.drinks > 0) { S.drinks += e.drinks; S.drinkDays++; }
     else if (first && ds >= first) S.afDays++;
     if (e.run) { S.runs++; S.km += e.km || 0; }
     if (e.gym) S.gym++;
+    if (e.run || e.gym) S.active++;
+    S.days++;
     S.coffees += e.coffees || 0;
     S.meals += e.meals || 0;
     if (e.rating) { S.ratingSum += e.rating; S.rated++; }
@@ -882,13 +899,9 @@ function renderSummary() {
   // Same tiles in the same order for week and month
   const tiles = [
     tile('😊', avgRating(S), `average day${S.rated ? ` · ${S.rated} rated` : ''}`),
-    tile('👟', S.runs, `runs · ${fmt(S.km)} km`),
-    tile('🏋️', S.gym, 'gym sessions'),
-    tile('🍺', fmt(S.drinks), `drinks · ${S.drinkDays} day${S.drinkDays === 1 ? '' : 's'}`),
-    tile('🍷', S.drinkDays ? fmt(S.drinks / S.drinkDays) : 0, 'drinks per drinking day'),
-    tile('💧', S.afDays, 'alcohol-free days'),
-    tile('🍔', S.meals, 'meals bought'),
-    tile('☕', S.coffees, 'takeaway coffees'),
+    tile('🏃', S.active, `active day${S.active === 1 ? '' : 's'}${S.days ? ` of ${S.days}` : ''}`),
+    tile('👟', `${fmt(S.km)}<span class="unit-v">km</span>`, `${S.runs} run${S.runs === 1 ? '' : 's'}`),
+    tile('🏋️', S.gym, `gym session${S.gym === 1 ? '' : 's'}`),
   ];
   $('monthStats').innerHTML = tiles.join('');
 }
@@ -975,7 +988,9 @@ function showWeek(monday) {
   const pts = (part, w) => fmt(part * w * 10);
   const part = (title, score, weight, detail) => `
     <div class="wk-part">
-      <div class="top"><span>${title}</span><span>${pts(score, weight)} / ${fmt(weight * 10)} pts</span></div>
+      <div class="top"><span>${title}</span><span>${score > 1
+        ? `${fmt(weight * 10)} / ${fmt(weight * 10)} pts <small style="color:var(--green)">+${fmt((score - 1) * weight * 10)} bonus</small>`
+        : `${pts(score, weight)} / ${fmt(weight * 10)} pts`}</span></div>
       <div class="detail">${detail}</div>
       <div class="bar"><div style="width:${Math.min(score, 1) * 100}%;background:${ratingColour(1 + Math.round(9 * Math.min(score, 1)))}"></div></div>
     </div>`;
@@ -988,12 +1003,29 @@ function showWeek(monday) {
       Points from each area add up to your score out of 10${ws.parts.exercise > 1 ? ' (extra exercise can make up for points lost elsewhere)' : ''}.</p>
     </div>
     ${part('🏃 Exercise', p.exercise, W.exercise, `${r.sessions} session${r.sessions === 1 ? '' : 's'} (runs + gym) · target ${R.exerciseTarget}${bonus}`)}
-    ${part('🍺 Alcohol', p.alcohol, W.alcohol, `Weeknights drinking: ${r.weekdayDrinkDays} (Mon–Thu) · weekend drinks: ${fmt(r.weekendDrinks)} (Fri–Sun, perfect ≤ ${R.weekendDrinksPerfect})`)}
-    ${part('🍔 Meals bought', p.meals, W.meals, `${r.meals} bought · perfect ≤ ${R.mealsPerfect}, worst ${R.mealsWorst}+`)}
-    ${part('☕ Takeaway coffees', p.coffees, W.coffees, `${r.coffees} bought · perfect ${R.coffeesPerfect}, worst ${R.coffeesWorst}+`)}
+    ${(() => {
+      const otherW = W.alcohol + W.meals + W.coffees;
+      const otherScore = (p.alcohol * W.alcohol + p.meals * W.meals + p.coffees * W.coffees) / otherW;
+      return `<div class="wk-part">
+        <div class="top"><span>Other habits</span><span>${pts(otherScore, otherW)} / ${fmt(otherW * 10)} pts</span></div>
+        <div class="bar"><div style="width:${otherScore * 100}%;background:${ratingColour(1 + Math.round(9 * otherScore))}"></div></div>
+        <button class="wk-more" id="wkMore" aria-expanded="false">See more</button>
+      </div>
+      <div id="wkMoreBody" hidden>
+        ${part('🍺 Alcohol', p.alcohol, W.alcohol, `Weeknights drinking: ${r.weekdayDrinkDays} (Mon–Thu) · weekend drinks: ${fmt(r.weekendDrinks)} (Fri–Sun, perfect ≤ ${R.weekendDrinksPerfect})`)}
+        ${part('🍔 Meals bought', p.meals, W.meals, `${r.meals} bought · perfect ≤ ${R.mealsPerfect}, worst ${R.mealsWorst}+`)}
+        ${part('☕ Takeaway coffees', p.coffees, W.coffees, `${r.coffees} bought · perfect ${R.coffeesPerfect}, worst ${R.coffeesWorst}+`)}
+      </div>`;
+    })()}
     <div class="btns"><button class="btn" id="weekClose">Done</button></div>`;
   $('weekOverlay').classList.add('open');
   $('weekClose').addEventListener('click', () => $('weekOverlay').classList.remove('open'));
+  $('wkMore').addEventListener('click', () => {
+    const open = $('wkMoreBody').hidden;
+    $('wkMoreBody').hidden = !open;
+    $('wkMore').setAttribute('aria-expanded', open);
+    $('wkMore').textContent = open ? 'See less' : 'See more';
+  });
 }
 $('weekOverlay').addEventListener('click', e => { if (e.target.id === 'weekOverlay') $('weekOverlay').classList.remove('open'); });
 
@@ -1007,8 +1039,8 @@ function renderWeekProgress() {
   $('wpTitle').textContent = isThisWeek ? 'This week' : `Week of ${fmtD(monday)}`;
 
   const ws = weekScore(monday);
-  const r = ws ? ws.raw : { sessions: 0, weekdayDrinkDays: 0, weekendDrinks: 0, meals: 0, coffees: 0 };
-  const p = ws ? ws.parts : { weeknight: 1, weekend: 1, meals: 1, coffees: 1 };
+  const r = ws ? ws.raw : { sessions: 0 };
+  const S = summarise(ymd(monday), ymd(addDays(monday, 6)));
 
   const btn = $('wpScore');
   if (ws) {
@@ -1027,20 +1059,17 @@ function renderWeekProgress() {
         ${mark != null ? `<div class="mark" style="left:calc(${mark * 100}% - 1px)"></div>` : ''}
       </div>
     </div>`;
-  const partColour = x => ratingColour(1 + Math.round(9 * clamp01(x)));
+  const mini = (emoji, value, label) =>
+    `<div class="wp-mini"><div class="v"><span class="se">${emoji}</span>${value}</div><div class="k">${label}</div></div>`;
 
-  $('wpBody').innerHTML = [
-    item('🏃 Exercise', r.sessions, ` / ${R.exerciseTarget}${r.sessions > R.exerciseTarget ? ' 🔥' : ''}`,
-      r.sessions / R.exerciseTarget, 'var(--green)', null, true),
-    item('🍺 Weeknights', r.weekdayDrinkDays, ' / 0',
-      r.weekdayDrinkDays / R.weekdayDrinkDaysWorst, partColour(p.weeknight), null),
-    item('🍻 Weekend', fmt(r.weekendDrinks), ` / ${R.weekendDrinksPerfect}`,
-      r.weekendDrinks / R.weekendDrinksWorst, partColour(p.weekend), R.weekendDrinksPerfect / R.weekendDrinksWorst),
-    item('🍔 Meals', r.meals, ` / ${R.mealsPerfect}`,
-      r.meals / R.mealsWorst, partColour(p.meals), R.mealsPerfect / R.mealsWorst),
-    item('☕ Coffees', r.coffees, ` / ${R.coffeesPerfect}`,
-      r.coffees / R.coffeesWorst, partColour(p.coffees), null),
-  ].join('');
+  $('wpBody').innerHTML =
+    item('🏃 Exercise sessions', r.sessions, ` / ${R.exerciseTarget}${r.sessions > R.exerciseTarget ? ' 🔥' : ''}`,
+      r.sessions / R.exerciseTarget, 'var(--green)', null, true) +
+    `<div class="wp-minis">
+      ${mini('👟', `${fmt(S.km)}<span class="unit-v">km</span>`, `${S.runs} run${S.runs === 1 ? '' : 's'}`)}
+      ${mini('🏋️', S.gym, `gym session${S.gym === 1 ? '' : 's'}`)}
+      ${mini('📅', `${S.active}<span class="unit-v">/ 7</span>`, 'active days')}
+    </div>`;
 }
 
 /* ---------- Trend charts (Stats tab) ---------- */
@@ -1213,7 +1242,11 @@ function renderStats() {
   const stat = (v, k) => `<div class="stat"><div class="v">${v}</div><div class="k">${k}</div></div>`;
   const rows = Object.keys(months).map(Number).sort((a, b) => a - b).map(mo => {
     const M = months[mo];
-    return `<tr><td>${MON_SHORT[mo]}</td><td>${fmt(M.km)}<span class="unit">km</span></td><td>${M.gym}</td><td>${fmt(M.drinks)}</td><td>${M.meals}</td><td>${M.coffees}</td></tr>`;
+    return `<tr><td>${MON_SHORT[mo]}</td><td>${fmt(M.km)}<span class="unit">km</span></td><td>${M.runs}</td><td>${M.gym}</td></tr>`;
+  }).join('');
+  const moreRows = Object.keys(months).map(Number).sort((a, b) => a - b).map(mo => {
+    const M = months[mo];
+    return `<tr><td>${MON_SHORT[mo]}</td><td>${fmt(M.drinks)}</td><td>${M.meals}</td><td>${M.coffees}</td></tr>`;
   }).join('');
 
   body.innerHTML = `
@@ -1250,35 +1283,56 @@ function renderStats() {
       </div>
     </div>
     <div class="card">
-      <h2>🍺 Drinks</h2>
-      <div class="grid">
-        ${stat(fmt(drinks), 'standard drinks')}
-        ${stat(fmt(drinks / weeks), 'average per week')}
-        ${stat(drinkDays, 'drinking days')}
-        ${stat(days - drinkDays, 'alcohol-free days')}
-        ${statsYear === new Date().getFullYear() ? stat(afNow, 'current alcohol-free streak') : ''}
-        ${stat(afBest, 'longest alcohol-free streak')}
-      </div>
-    </div>
-    <div class="card">
-      <h2>🍔 Spending habits</h2>
-      <div class="grid">
-        ${stat(meals, 'meals bought')}
-        ${stat(coffees, 'takeaway coffees')}
-      </div>
-    </div>
-    <div class="card">
       <h2>By month</h2>
       <table>
-        <thead><tr><th></th><th>👟</th><th>🏋️</th><th>🍺</th><th>🍔</th><th>☕</th></tr></thead>
+        <thead><tr><th></th><th>👟</th><th style="font-size:12px">Runs</th><th>🏋️</th></tr></thead>
         <tbody>${rows}</tbody>
-        <tfoot><tr><td>Total</td><td>${fmt(km)}<span class="unit">km</span></td><td>${gym}</td><td>${fmt(drinks)}</td><td>${meals}</td><td>${coffees}</td></tr></tfoot>
+        <tfoot><tr><td>Total</td><td>${fmt(km)}<span class="unit">km</span></td><td>${runs}</td><td>${gym}</td></tr></tfoot>
       </table>
+    </div>
+
+    <button class="more-btn" id="statsMore" aria-expanded="${statsMoreOpen}">
+      ${statsMoreOpen ? 'See less' : 'See more'} <span class="chev">⌄</span>
+    </button>
+    <div id="statsMoreBody" ${statsMoreOpen ? '' : 'hidden'}>
+      <div class="card">
+        <h2>🍺 Drinks</h2>
+        <div class="grid">
+          ${stat(fmt(drinks), 'standard drinks')}
+          ${stat(fmt(drinks / weeks), 'average per week')}
+          ${stat(drinkDays, 'drinking days')}
+          ${stat(days - drinkDays, 'alcohol-free days')}
+          ${statsYear === new Date().getFullYear() ? stat(afNow, 'current alcohol-free streak') : ''}
+          ${stat(afBest, 'longest alcohol-free streak')}
+        </div>
+      </div>
+      <div class="card">
+        <h2>🍔 Spending habits</h2>
+        <div class="grid">
+          ${stat(meals, 'meals bought')}
+          ${stat(coffees, 'takeaway coffees')}
+        </div>
+      </div>
+      <div class="card">
+        <h2>Food and drink by month</h2>
+        <table>
+          <thead><tr><th></th><th>🍺</th><th>🍔</th><th>☕</th></tr></thead>
+          <tbody>${moreRows}</tbody>
+          <tfoot><tr><td>Total</td><td>${fmt(drinks)}</td><td>${meals}</td><td>${coffees}</td></tr></tfoot>
+        </table>
+      </div>
     </div>
     <p class="note">Counted from ${parseYmd(startStr).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })} to ${parseYmd(endStr).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}. Days you didn't log count as zero.</p>
   `;
   drawTrends(weeksData);
+  $('statsMore').addEventListener('click', () => {
+    statsMoreOpen = !statsMoreOpen;
+    $('statsMoreBody').hidden = !statsMoreOpen;
+    $('statsMore').setAttribute('aria-expanded', statsMoreOpen);
+    $('statsMore').firstChild.textContent = (statsMoreOpen ? 'See less' : 'See more') + ' ';
+  });
 }
+let statsMoreOpen = false;
 $('prevYear').addEventListener('click', () => { statsYear--; renderStats(); });
 $('nextYear').addEventListener('click', () => { if (statsYear < new Date().getFullYear()) { statsYear++; renderStats(); } });
 

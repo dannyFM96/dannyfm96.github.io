@@ -967,8 +967,6 @@ function showDay(ds) {
   const words = ['', 'Rough', 'Rough', 'Below par', 'Below par', 'Okay', 'Okay', 'Good', 'Good', 'Great', 'Great'];
   const item = (ic, name, value, has) =>
     `<div class="day-item"><span class="ic">${ic}</span><span class="nm">${name}</span><span class="vl${has ? '' : ' no'}">${value}</span></div>`;
-  const monday = addDays(d, -((d.getDay() + 6) % 7));
-  const ws = weekScore(monday);
   const canEdit = ds >= editableFrom();
   $('daySheet').innerHTML = `
     <div class="day-head">
@@ -990,12 +988,10 @@ function showDay(ds) {
     ${canEdit ? '<p class="day-note">You can still edit this day.</p>' : ''}
     <div class="btns">
       ${canEdit ? '<button class="btn primary" id="dayEdit">Edit this day</button>' : ''}
-      ${ws ? `<button class="btn" id="dayWeek">See the week (${ws.score}/10)</button>` : ''}
       <button class="btn" id="dayClose">Done</button>
     </div>`;
   $('dayOverlay').classList.add('open');
   $('dayClose').addEventListener('click', () => $('dayOverlay').classList.remove('open'));
-  if (ws) $('dayWeek').addEventListener('click', () => { $('dayOverlay').classList.remove('open'); showWeek(monday); });
   if (canEdit) $('dayEdit').addEventListener('click', () => {
     $('dayOverlay').classList.remove('open');
     viewDate = ds;

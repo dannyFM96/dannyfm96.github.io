@@ -419,6 +419,22 @@
   .check::after { width: 23px; height: 23px; }
   .check.on::after { transform: translateX(19px); }
 
+  /* Past day overview */
+  .day-head { display: flex; align-items: center; gap: 14px; margin: 4px 0 16px; }
+  .day-head .big { width: 60px; height: 60px; border-radius: 16px; flex: none; display: flex; align-items: center; justify-content: center;
+    font-family: var(--round); font-size: 28px; font-weight: 800; color: #1b1d2a; background: var(--card2); }
+  .day-head .big.none { color: var(--muted); font-size: 22px; }
+  .day-head h2 { margin: 0; }
+  .day-head p { margin: 2px 0 0; }
+  .day-list { background: var(--card2); border-radius: 16px; padding: 2px 14px; margin-bottom: 12px; }
+  .day-item { display: flex; align-items: center; gap: 12px; padding: 11px 0; }
+  .day-item + .day-item { border-top: 1px solid var(--line); }
+  .day-item .ic { font-size: 20px; width: 28px; text-align: center; flex: none; }
+  .day-item .nm { flex: 1; font-size: 15.5px; font-weight: 600; }
+  .day-item .vl { font-family: var(--round); font-weight: 800; font-size: 16px; text-align: right; }
+  .day-item .vl.no { color: var(--muted); font-weight: 600; }
+  .day-note { color: var(--muted); font-size: 12.5px; text-align: center; margin: 0 0 4px; }
+
   /* App name in the header */
   header h1 { font-size: 26px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
   header .pill { flex: none; white-space: nowrap; }
@@ -442,13 +458,10 @@
   <!-- TODAY -->
   <section class="tab active" id="tab-today">
     <div class="date-bar">
-      <button class="arrow" id="prevDay" aria-label="Previous day">‹</button>
       <div class="date-mid">
         <div class="date-title" id="dateTitle">Today</div>
         <div class="date-sub" id="dateSub"></div>
-        <button class="jump-today" id="jumpToday" hidden>Back to today</button>
       </div>
-      <button class="arrow" id="nextDay" aria-label="Next day">›</button>
     </div>
 
     <div class="card">
@@ -527,7 +540,7 @@
       </div>
       <div class="grid" id="monthStats"></div>
     </div>
-    <p class="note">Tap a day to view or edit it.</p>
+    <p class="note">Tap a past day to see how it went. Tap today to log it.</p>
   </section>
 
   <!-- STATS -->
@@ -546,6 +559,11 @@
   <button data-tab="calendar" class="cal-btn"><svg class="i" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/><circle cx="8.5" cy="14.5" r=".6" fill="currentColor"/><circle cx="12" cy="14.5" r=".6" fill="currentColor"/><circle cx="15.5" cy="14.5" r=".6" fill="currentColor"/></svg>Calendar</button>
   <button data-tab="stats"><svg class="i" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h16"/><rect x="5.5" y="11" width="3" height="6.5" rx="1"/><rect x="10.5" y="6.5" width="3" height="11" rx="1"/><rect x="15.5" y="13.5" width="3" height="4" rx="1"/></svg>Stats</button>
 </nav>
+
+<!-- PAST DAY OVERVIEW (read-only) -->
+<div class="overlay" id="dayOverlay">
+  <div class="sheet" id="daySheet"></div>
+</div>
 
 <!-- WEEK BREAKDOWN -->
 <div class="overlay" id="weekOverlay">
@@ -718,8 +736,6 @@ function renderToday() {
   const yest = ymd(addDays(new Date(), -1));
   $('dateTitle').textContent = viewDate === t ? 'Today' : viewDate === yest ? 'Yesterday' : d.toLocaleDateString(undefined, { weekday: 'long' });
   $('dateSub').textContent = d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' });
-  $('nextDay').disabled = viewDate >= t;
-  $('jumpToday').hidden = viewDate === t;
 
   setInput($('f-drinks'), e.drinks);
   setInput($('f-meals'), e.meals);
@@ -853,12 +869,6 @@ $('f-gym').addEventListener('click', () => {
   setEntry(viewDate, { gym: !getEntry(viewDate).gym });
   renderToday();
 });
-$('prevDay').addEventListener('click', () => { viewDate = ymd(addDays(parseYmd(viewDate), -1)); renderToday(); syncCalMonth(); });
-$('nextDay').addEventListener('click', () => {
-  const next = ymd(addDays(parseYmd(viewDate), 1));
-  if (next <= todayStr()) { viewDate = next; renderToday(); syncCalMonth(); }
-});
-$('jumpToday').addEventListener('click', () => { viewDate = todayStr(); renderToday(); syncCalMonth(); });
 // In split view, keep the calendar on the month of the day being edited
 function syncCalMonth() {
   if (!isSplit()) return;
@@ -914,10 +924,8 @@ function renderCalendar() {
     btn.className = 'day' + (ds === t ? ' today' : '') + (ds > t ? ' future' : '') + (e.rating ? ' rated' : '');
     if (e.rating) btn.style.background = ratingColour(e.rating);
     btn.innerHTML = `<span class="num">${day}</span>${emojisFor(e)}`;
-    if (ds <= t) btn.addEventListener('click', () => {
-      viewDate = ds;
-      if (isSplit()) { renderToday(); renderCalendar(); } else showTab('today');
-    });
+    if (ds < t) btn.addEventListener('click', () => showDay(ds));
+    else if (ds === t) btn.addEventListener('click', () => { viewDate = t; showTab('today'); });
     else btn.disabled = true;
     if (isSplit() && ds === viewDate) btn.classList.add('editing');
     cal.appendChild(btn);
@@ -939,6 +947,43 @@ function renderCalendar() {
   }
   renderSummary();
 }
+
+/* ---------- Past day overview (read-only) ---------- */
+function showDay(ds) {
+  const e = getEntry(ds);
+  const d = parseYmd(ds);
+  const words = ['', 'Rough', 'Rough', 'Below par', 'Below par', 'Okay', 'Okay', 'Good', 'Good', 'Great', 'Great'];
+  const item = (ic, name, value, has) =>
+    `<div class="day-item"><span class="ic">${ic}</span><span class="nm">${name}</span><span class="vl${has ? '' : ' no'}">${value}</span></div>`;
+  const monday = addDays(d, -((d.getDay() + 6) % 7));
+  const ws = weekScore(monday);
+  $('daySheet').innerHTML = `
+    <div class="day-head">
+      <div class="big${e.rating ? '' : ' none'}" style="${e.rating ? `background:${ratingColour(e.rating)}` : ''}">${e.rating || '–'}</div>
+      <div>
+        <h2>${d.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</h2>
+        <p>${e.rating ? `${words[e.rating]} day` : 'Day not rated'}</p>
+      </div>
+    </div>
+    <div class="day-list">
+      ${item('👟', 'Run', e.run ? `${e.km ? fmt(e.km) + ' km' : 'Yes'}` : 'No run', e.run)}
+      ${item('🏋️', 'Gym', e.gym ? 'Yes' : 'No', e.gym)}
+    </div>
+    <div class="day-list">
+      ${item(drinkEmoji(e.drinks), 'Standard drinks', e.drinks ? fmt(e.drinks) : 'None', e.drinks > 0)}
+      ${item('🍔', 'Meals bought', e.meals || 'None', e.meals > 0)}
+      ${item('🍽️', 'Dinner', e.dinner ? escH(e.dinner) : 'Not logged', !!e.dinner)}
+    </div>
+    <p class="day-note">Past days are read-only.</p>
+    <div class="btns">
+      ${ws ? `<button class="btn" id="dayWeek">See the week (${ws.score}/10)</button>` : ''}
+      <button class="btn" id="dayClose">Done</button>
+    </div>`;
+  $('dayOverlay').classList.add('open');
+  $('dayClose').addEventListener('click', () => $('dayOverlay').classList.remove('open'));
+  if (ws) $('dayWeek').addEventListener('click', () => { $('dayOverlay').classList.remove('open'); showWeek(monday); });
+}
+$('dayOverlay').addEventListener('click', e => { if (e.target.id === 'dayOverlay') $('dayOverlay').classList.remove('open'); });
 
 /* ---------- Week / month summary tile ---------- */
 let sumMode = readJSON('habit-tracker:summary-mode', 'month');

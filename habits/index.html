@@ -421,6 +421,7 @@
 
   #tab-today.editing-past .date-title { color: var(--yellow); }
   .jump-today { display: block; margin: 4px auto 0; }
+  .jump-today[hidden] { display: none; }
 
   .app-version { text-align: center; color: var(--muted); font-size: 12px; margin: 14px 0 0; }
 
@@ -623,7 +624,7 @@
 
 <script>
 // Bump this with every update so you can check which version your phone has loaded (⚙︎ menu)
-const APP_VERSION = '30 Nov 2026, 9:38 pm';
+const APP_VERSION = '30 Nov 2026, 9:47 pm';
 /* ---------- Storage ---------- */
 const KEY_DATA = 'habit-tracker:entries';
 const KEY_DIRTY = 'habit-tracker:dirty';
@@ -655,7 +656,7 @@ const MON_SHORT = MONTHS.map(m => m.slice(0, 3));
 
 /* ---------- Entries ---------- */
 // coffees is no longer used but stays in the data so the Google Sheet columns keep lining up
-// dinner (from the Meals app) is kept last so it can only ever add a column, never move one
+// dinner is kept last so it only ever adds a sheet column, never moves one
 function blank(date) { return { date, drinks: 0, meals: 0, coffees: 0, run: false, km: 0, gym: false, rating: 0, updated: 0, dinner: '' }; }
 const WINE_FROM = 3; // this many drinks or more shows 🍷 instead of 🍺
 const drinkEmoji = n => n >= WINE_FROM ? '🍷' : '🍺';
@@ -784,12 +785,18 @@ document.querySelectorAll('.stepper').forEach(st => {
   });
 });
 
-/* ---------- Dinner (reads the Meals app's list — same site, same phone storage) ---------- */
+/* ---------- Dinner ---------- */
 const BOUGHT = 'Bought / takeaway';
-function mealsAppData() {
-  const meals = readJSON('meals.meals', []);
-  const plan = readJSON('meals.plan', { picked: [] });
-  return { meals: Array.isArray(meals) ? meals : [], picked: (plan && plan.picked) || [] };
+// Dinners you've logged before, most recent first, so they're one tap next time
+function recentDinners(limit) {
+  const seen = new Set(), list = [];
+  for (const d of Object.keys(entries).sort().reverse()) {
+    const n = (entries[d].dinner || '').trim();
+    if (!n || n === BOUGHT || seen.has(n.toLowerCase())) continue;
+    seen.add(n.toLowerCase()); list.push(n);
+    if (list.length >= limit) break;
+  }
+  return list;
 }
 function renderDinnerRow(e) {
   const btn = $('f-dinner');
@@ -802,22 +809,17 @@ function renderDinnerRow(e) {
 const escH = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 function openDinner() {
   const cur = getEntry(viewDate).dinner || '';
-  const { meals, picked } = mealsAppData();
-  const byName = (a, b) => a.name.localeCompare(b.name);
-  const week = picked.map(id => meals.find(m => m.id === id)).filter(Boolean);
-  const rest = meals.filter(m => !picked.includes(m.id)).sort(byName);
-  // which of this week's meals are already logged (last 7 days)
+  const recent = recentDinners(10);
+  // which dinners were already had in the last 7 days
   const eaten = {};
   for (let i = 0; i < 7; i++) { const d = ymd(addDays(new Date(), -i)); const n = entries[d] && entries[d].dinner; if (n && d !== viewDate) eaten[n] = d; }
   const opt = (name, note) => `<button data-name="${escH(name)}" class="${name === cur ? 'on' : ''}">${escH(name)}${note ? `<small>${escH(note)}</small>` : ''}</button>`;
   const dayName = d => parseYmd(d).toLocaleDateString(undefined, { weekday: 'short' });
   let html = `<h2>What was dinner?</h2><p>${escH($('dateSub').textContent)}</p>`;
-  if (week.length) html += `<div class="dinner-h">This week's plan</div><div class="dinner-list">${week.map(m => opt(m.name, eaten[m.name] ? 'had ' + dayName(eaten[m.name]) : '')).join('')}</div>`;
-  if (!meals.length) html += `<p>Add meals in the Meals app and they'll show up here.</p>`;
   html += `<div class="dinner-list">${opt(BOUGHT, '🍔 adds a meal bought')}</div>`;
-  if (rest.length) html += `<div class="dinner-h">Other meals</div><div class="dinner-list">${rest.map(m => opt(m.name)).join('')}</div>`;
-  html += `<div class="dinner-h">Something else</div>
-    <div class="dinner-other"><input id="dinnerText" placeholder="e.g. Leftovers" value="${escH(meals.some(m => m.name === cur) || cur === BOUGHT ? '' : cur)}" enterkeyhint="done"><button id="dinnerTextSave">Save</button></div>
+  if (recent.length) html += `<div class="dinner-h">Recent dinners</div><div class="dinner-list">${recent.map(n => opt(n, eaten[n] ? 'had ' + dayName(eaten[n]) : '')).join('')}</div>`;
+  html += `<div class="dinner-h">${recent.length ? 'Something else' : 'Type what you had'}</div>
+    <div class="dinner-other"><input id="dinnerText" placeholder="e.g. Spaghetti bolognese" value="${escH(recent.includes(cur) || cur === BOUGHT ? '' : cur)}" enterkeyhint="done"><button id="dinnerTextSave">Save</button></div>
     <div class="btns">${cur ? '<button class="btn danger" id="dinnerClear">Clear dinner</button>' : ''}<button class="btn" id="dinnerClose">Close</button></div>`;
   $('dinnerSheet').innerHTML = html;
   $('dinnerOverlay').classList.add('open');

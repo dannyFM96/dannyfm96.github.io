@@ -419,6 +419,9 @@
   .check::after { width: 23px; height: 23px; }
   .check.on::after { transform: translateX(19px); }
 
+  #tab-today.editing-past .date-title { color: var(--yellow); }
+  .jump-today { display: block; margin: 4px auto 0; }
+
   /* Past day overview */
   .day-head { display: flex; align-items: center; gap: 14px; margin: 4px 0 16px; }
   .day-head .big { width: 60px; height: 60px; border-radius: 16px; flex: none; display: flex; align-items: center; justify-content: center;
@@ -461,6 +464,7 @@
       <div class="date-mid">
         <div class="date-title" id="dateTitle">Today</div>
         <div class="date-sub" id="dateSub"></div>
+        <button class="jump-today" id="jumpToday" hidden>Done editing · back to today</button>
       </div>
     </div>
 
@@ -540,7 +544,7 @@
       </div>
       <div class="grid" id="monthStats"></div>
     </div>
-    <p class="note">Tap a past day to see how it went. Tap today to log it.</p>
+    <p class="note">Tap a day to see how it went. Today and the 2 days before it can still be edited.</p>
   </section>
 
   <!-- STATS -->
@@ -729,13 +733,19 @@ function setInput(input, value) {
   input.placeholder = '0';
 }
 
+// Days you can still edit: today plus this many days back
+const EDITABLE_DAYS_BACK = 2;
+const editableFrom = () => ymd(addDays(new Date(), -EDITABLE_DAYS_BACK));
 function renderToday() {
+  if (viewDate < editableFrom() || viewDate > todayStr()) viewDate = todayStr();
   const e = getEntry(viewDate);
   const d = parseYmd(viewDate);
   const t = todayStr();
   const yest = ymd(addDays(new Date(), -1));
   $('dateTitle').textContent = viewDate === t ? 'Today' : viewDate === yest ? 'Yesterday' : d.toLocaleDateString(undefined, { weekday: 'long' });
   $('dateSub').textContent = d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' });
+  $('jumpToday').hidden = viewDate === t;
+  $('tab-today').classList.toggle('editing-past', viewDate !== t);
 
   setInput($('f-drinks'), e.drinks);
   setInput($('f-meals'), e.meals);
@@ -948,6 +958,8 @@ function renderCalendar() {
   renderSummary();
 }
 
+$('jumpToday').addEventListener('click', () => { viewDate = todayStr(); renderToday(); window.scrollTo(0, 0); });
+
 /* ---------- Past day overview (read-only) ---------- */
 function showDay(ds) {
   const e = getEntry(ds);
@@ -957,6 +969,7 @@ function showDay(ds) {
     `<div class="day-item"><span class="ic">${ic}</span><span class="nm">${name}</span><span class="vl${has ? '' : ' no'}">${value}</span></div>`;
   const monday = addDays(d, -((d.getDay() + 6) % 7));
   const ws = weekScore(monday);
+  const canEdit = ds >= editableFrom();
   $('daySheet').innerHTML = `
     <div class="day-head">
       <div class="big${e.rating ? '' : ' none'}" style="${e.rating ? `background:${ratingColour(e.rating)}` : ''}">${e.rating || '–'}</div>
@@ -974,14 +987,20 @@ function showDay(ds) {
       ${item('🍔', 'Meals bought', e.meals || 'None', e.meals > 0)}
       ${item('🍽️', 'Dinner', e.dinner ? escH(e.dinner) : 'Not logged', !!e.dinner)}
     </div>
-    <p class="day-note">Past days are read-only.</p>
+    <p class="day-note">${canEdit ? 'You can still edit this day.' : 'Past days are read-only.'}</p>
     <div class="btns">
+      ${canEdit ? '<button class="btn primary" id="dayEdit">Edit this day</button>' : ''}
       ${ws ? `<button class="btn" id="dayWeek">See the week (${ws.score}/10)</button>` : ''}
       <button class="btn" id="dayClose">Done</button>
     </div>`;
   $('dayOverlay').classList.add('open');
   $('dayClose').addEventListener('click', () => $('dayOverlay').classList.remove('open'));
   if (ws) $('dayWeek').addEventListener('click', () => { $('dayOverlay').classList.remove('open'); showWeek(monday); });
+  if (canEdit) $('dayEdit').addEventListener('click', () => {
+    $('dayOverlay').classList.remove('open');
+    viewDate = ds;
+    showTab('today');
+  });
 }
 $('dayOverlay').addEventListener('click', e => { if (e.target.id === 'dayOverlay') $('dayOverlay').classList.remove('open'); });
 

@@ -487,6 +487,68 @@
   .profile-set input { flex: 1; min-width: 0; padding: 11px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); color: var(--text); font-size: 16px; }
   .profile-set .btn { flex: 1; text-align: center; padding: 11px; font-size: 15px; }
 
+  /* ===== Level up celebration ===== */
+  .lvlup { --tier: #8ce99a; position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; overflow: hidden;
+    background: radial-gradient(circle at 50% 42%, color-mix(in srgb, var(--tier) 30%, transparent) 0, transparent 60%), rgba(11,12,18,.97);
+    -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+    animation: luFade .3s ease-out both; -webkit-tap-highlight-color: transparent; }
+  .lvlup[hidden] { display: none; }
+  .lvlup.closing { animation: luFadeOut .3s ease-in both; }
+  #confetti { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 3; }
+  .lu-rays { position: absolute; left: 50%; top: 42%; width: 170vmax; height: 170vmax; translate: -50% -50%; pointer-events: none;
+    background: repeating-conic-gradient(from 0deg, color-mix(in srgb, var(--tier) 26%, transparent) 0deg 9deg, transparent 9deg 22deg);
+    -webkit-mask: radial-gradient(circle, #000 0, rgba(0,0,0,.6) 18%, transparent 46%); mask: radial-gradient(circle, #000 0, rgba(0,0,0,.6) 18%, transparent 46%);
+    animation: luRaysIn .8s ease-out both, luSpin 18s linear infinite; }
+  .lu-card { position: relative; z-index: 2; text-align: center; padding: 0 24px; animation: luCardIn .6s cubic-bezier(.2,1.5,.4,1) both; }
+  .lu-icon { font-size: 56px; line-height: 1; animation: luBounce 1.2s .3s ease-in-out infinite; filter: drop-shadow(0 6px 16px rgba(0,0,0,.4)); }
+  .lu-title { font-family: var(--round); font-weight: 900; font-size: 44px; letter-spacing: -.5px; margin-top: 8px;
+    background: linear-gradient(100deg, #fff 20%, var(--tier) 40%, #fff 60%, var(--tier) 80%); background-size: 250% 100%;
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    animation: luSlam .55s .1s cubic-bezier(.2,1.8,.4,1) both, luShimmer 2.4s linear infinite; }
+  .lu-badge { width: 136px; height: 136px; margin: 22px auto 12px; border-radius: 38px; background: var(--tier); color: #14161d;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; font-family: var(--round);
+    box-shadow: 0 0 0 7px color-mix(in srgb, var(--tier) 28%, transparent), 0 0 70px color-mix(in srgb, var(--tier) 70%, transparent);
+    animation: luGlow 1.6s ease-in-out infinite; transition: background .4s, box-shadow .4s; }
+  .lu-badge span { font-size: 16px; font-weight: 800; opacity: .7; margin-bottom: -6px; }
+  .lu-badge b { font-size: 68px; font-weight: 900; line-height: 1; }
+  .lu-badge.pop b { animation: luPop .32s cubic-bezier(.2,1.9,.4,1); }
+  .lu-badge.final { animation: luBig .6s cubic-bezier(.2,1.8,.4,1), luGlow 1.6s .6s ease-in-out infinite; }
+  .lu-track { font-family: var(--round); font-size: 19px; font-weight: 800; }
+  .lu-unlock { display: inline-flex; align-items: center; gap: 8px; margin-top: 12px; padding: 7px 14px; border-radius: 999px;
+    background: color-mix(in srgb, var(--tier) 20%, #1d2029); border: 1px solid color-mix(in srgb, var(--tier) 60%, transparent);
+    font-weight: 800; font-size: 14px; animation: luSlam .5s cubic-bezier(.2,1.8,.4,1) both; }
+  .lu-unlock i { width: 14px; height: 14px; border-radius: 50%; background: var(--tier); box-shadow: 0 0 12px var(--tier); }
+  .lu-bar { width: 220px; height: 8px; margin: 18px auto 6px; border-radius: 4px; background: rgba(255,255,255,.12); overflow: hidden; }
+  .lu-bar i { display: block; height: 100%; width: 0; border-radius: 4px; background: var(--tier); transition: width 1.1s cubic-bezier(.2,.8,.2,1); }
+  .lu-sub { color: var(--muted); font-size: 13px; font-weight: 600; }
+  .lu-btn { margin-top: 22px; min-width: 190px; background: var(--tier) !important; color: #14161d !important; font-size: 17px; }
+  @keyframes luFade { from { opacity: 0; } }
+  @keyframes luFadeOut { to { opacity: 0; } }
+  @keyframes luRaysIn { from { opacity: 0; scale: .4; } }
+  @keyframes luSpin { to { rotate: 360deg; } }
+  @keyframes luCardIn { from { opacity: 0; transform: scale(.6) translateY(30px); } }
+  @keyframes luBounce { 0%, 100% { transform: translateY(0) rotate(-4deg); } 50% { transform: translateY(-10px) rotate(4deg); } }
+  @keyframes luSlam { from { opacity: 0; transform: scale(2.2); } 60% { opacity: 1; transform: scale(.92); } }
+  @keyframes luShimmer { to { background-position: -250% 0; } }
+  @keyframes luGlow { 50% { box-shadow: 0 0 0 11px color-mix(in srgb, var(--tier) 18%, transparent), 0 0 100px var(--tier); } }
+  @keyframes luPop { 0% { transform: scale(1); } 40% { transform: scale(1.35); } 100% { transform: scale(1); } }
+  @keyframes luBig { 0% { transform: scale(1); } 35% { transform: scale(1.28) rotate(-4deg); } 70% { transform: scale(.96) rotate(2deg); } 100% { transform: scale(1); } }
+
+  /* "+40 XP" floating up after you log something */
+  .xp-float { position: fixed; z-index: 55; pointer-events: none; font-family: var(--round); font-weight: 900; font-size: 15px;
+    padding: 4px 10px; border-radius: 999px; background: color-mix(in srgb, var(--tier) 22%, #1d2029);
+    border: 1px solid color-mix(in srgb, var(--tier) 60%, transparent); color: var(--tier); white-space: nowrap;
+    box-shadow: 0 6px 18px rgba(0,0,0,.35); animation: xpUp 1.6s cubic-bezier(.2,.8,.2,1) forwards; }
+  .xp-float.neg { --tier: #8d92a3; }
+  @keyframes xpUp { 0% { opacity: 0; transform: translateY(8px) scale(.6); } 15% { opacity: 1; transform: translateY(0) scale(1.12); }
+    30% { transform: translateY(-4px) scale(1); } 100% { opacity: 0; transform: translateY(-46px) scale(1); } }
+  .lvl.bump { animation: lvBump .5s cubic-bezier(.2,1.8,.4,1); }
+  @keyframes lvBump { 40% { transform: scale(1.12); box-shadow: 0 0 18px var(--tier); } }
+
+  @media (prefers-reduced-motion: reduce) {
+    .lu-rays, .lu-icon, .lu-title, .lu-badge, .lu-badge.final { animation: none !important; }
+  }
+
   /* Past day overview */
   .day-head { display: flex; align-items: center; gap: 14px; margin: 4px 0 16px; }
   .day-head .big { width: 60px; height: 60px; border-radius: 16px; flex: none; display: flex; align-items: center; justify-content: center;
@@ -533,6 +595,22 @@
     <div class="p-row lv-row" id="lvRow"></div>
 </aside>
 <div class="toast" id="toast" hidden></div>
+
+<!-- LEVEL UP celebration -->
+<div class="lvlup" id="lvlUp" hidden>
+  <canvas id="confetti"></canvas>
+  <div class="lu-rays"></div>
+  <div class="lu-card">
+    <div class="lu-icon" id="luIcon"></div>
+    <div class="lu-title">Level up!</div>
+    <div class="lu-badge" id="luBadge"><span>Lv</span><b id="luNum">1</b></div>
+    <div class="lu-track" id="luTrack"></div>
+    <div class="lu-unlock" id="luUnlock" hidden></div>
+    <div class="lu-bar"><i id="luBar"></i></div>
+    <div class="lu-sub" id="luSub"></div>
+    <button class="btn primary lu-btn" id="luBtn">Let's go</button>
+  </div>
+</div>
 
 <main>
   <!-- TODAY -->
@@ -675,7 +753,11 @@
         <button class="btn danger" id="photoRemove">Remove</button>
       </div>
     </div>
-    <p style="margin:0 0 18px">Your photo is saved only on this phone. It isn't uploaded to GitHub or your sheet.</p>
+    <p style="margin:0 0 10px">Your photo is saved only on this phone. It isn't uploaded to GitHub or your sheet.</p>
+    <div class="set-list">
+      <div class="set-row"><span>🔊 Level-up sound</span><button class="check" id="soundToggle" aria-label="Play a sound when you level up">✓</button></div>
+    </div>
+    <p style="margin:0 0 18px">Sounds won't play when your iPhone is on silent.</p>
 
     <h2>Backup &amp; sync</h2>
     <p>Your data saves on this phone automatically. Connect a Google Sheet so it's also backed up and restored if the phone ever loses it.</p>
@@ -722,7 +804,7 @@
 
 <script>
 // Bump this with every update so you can check which version your phone has loaded (⚙︎ menu)
-const APP_VERSION = '1 Dec 2026, 10:02 am';
+const APP_VERSION = '1 Dec 2026, 4:05 pm';
 /* ---------- Storage ---------- */
 const KEY_DATA = 'habit-tracker:entries';
 const KEY_DIRTY = 'habit-tracker:dirty';
@@ -775,7 +857,12 @@ function setEntry(date, patch) {
   flashSaved();
   if (typeof refreshSideCalendar === 'function') refreshSideCalendar();
   if (typeof renderWeekProgress === 'function' && currentTab === 'today') renderWeekProgress();
-  if (typeof renderPlayer === 'function') renderPlayer();
+  if (typeof renderPlayer === 'function') {
+    renderPlayer(false);
+    userEdited = true;
+    clearTimeout(announceTimer);
+    announceTimer = setTimeout(() => renderPlayer(true), 900);
+  }
 }
 const num = v => { const n = parseFloat(v); return isFinite(n) && n > 0 ? Math.round(n * 10) / 10 : 0; };
 const fmt = n => String(Math.round(n * 10) / 10);
@@ -1201,6 +1288,174 @@ function computeLevels() {
   return out;
 }
 
+/* ---------- Level-up celebration ---------- */
+const TIER_NAMES = ['white', 'light green', 'light blue', 'light purple', 'light orange', 'yellow', 'red', 'pink', 'teal', 'lime',
+  'indigo', 'coral', 'cyan', 'magenta', 'apricot', 'sky blue', 'rose', 'emerald', 'violet', 'gold', 'bright gold'];
+const tierIndex = lv => Math.min(LEVEL_COLOURS.length - 1, Math.floor(lv / 5));
+const reduceMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// Sound (Web Audio, generated — no files). Unlocked on the first tap, as iOS requires.
+let soundOn = readJSON('habit-tracker:sound', true);
+let audioCtx = null;
+function audio() {
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    return audioCtx;
+  } catch (e) { return null; }
+}
+['touchend', 'click'].forEach(ev => document.addEventListener(ev, () => {
+  const a = audio(); if (!a) return;
+  const b = a.createBuffer(1, 1, 22050), src = a.createBufferSource(); src.buffer = b; src.connect(a.destination); src.start(0);
+}, { once: true }));
+function tone(freq, at, dur, type = 'triangle', vol = 0.14) {
+  const a = audio(); if (!a || !soundOn) return;
+  const o = a.createOscillator(), g = a.createGain();
+  o.type = type; o.frequency.setValueAtTime(freq, a.currentTime + at);
+  g.gain.setValueAtTime(0.0001, a.currentTime + at);
+  g.gain.exponentialRampToValueAtTime(vol, a.currentTime + at + 0.015);
+  g.gain.exponentialRampToValueAtTime(0.0001, a.currentTime + at + dur);
+  o.connect(g); g.connect(a.destination);
+  o.start(a.currentTime + at); o.stop(a.currentTime + at + dur + 0.05);
+}
+const sfx = {
+  tick: n => tone(440 * Math.pow(2, Math.min(n, 12) / 12), 0, 0.12, 'square', 0.05),
+  levelUp: () => {
+    [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tone(f, i * 0.085, 0.35));
+    [1046.5, 1318.5, 1568].forEach(f => tone(f, 0.38, 0.9, 'triangle', 0.08));
+    [2093, 2637, 3136, 2637, 3520].forEach((f, i) => tone(f, 0.45 + i * 0.06, 0.25, 'sine', 0.035));
+  },
+  unlock: () => {
+    [392, 523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => tone(f, 1.0 + i * 0.07, 0.4, 'triangle', 0.1));
+    [1046.5, 1318.5, 1568, 2093].forEach(f => tone(f, 1.45, 1.2, 'sine', 0.06));
+  },
+  xp: up => up ? (tone(880, 0, 0.09, 'sine', 0.06), tone(1318.5, 0.07, 0.14, 'sine', 0.06)) : tone(330, 0, 0.12, 'sine', 0.04),
+};
+function renderSoundSetting() { $('soundToggle').classList.toggle('on', soundOn); }
+$('soundToggle').addEventListener('click', () => {
+  soundOn = !soundOn; writeJSON('habit-tracker:sound', soundOn); renderSoundSetting();
+  if (soundOn) sfx.xp(true);
+});
+
+// Confetti on a canvas
+const confetti = { parts: [], raf: 0 };
+function confettiBurst(colours, count, from) {
+  const c = $('confetti'), dpr = window.devicePixelRatio || 1;
+  if (c.width !== innerWidth * dpr) { c.width = innerWidth * dpr; c.height = innerHeight * dpr; }
+  if (reduceMotion()) count = Math.round(count / 4);
+  const W = innerWidth, H = innerHeight;
+  const origins = from === 'cannons'
+    ? [{ x: -10, y: H * 0.85, ang: -Math.PI / 3 }, { x: W + 10, y: H * 0.85, ang: -Math.PI * 2 / 3 }]
+    : [{ x: W / 2, y: H * 0.42, ang: null }];
+  for (let i = 0; i < count; i++) {
+    const o = origins[i % origins.length];
+    const ang = o.ang == null ? Math.random() * Math.PI * 2 : o.ang + (Math.random() - 0.5) * 0.7;
+    const speed = o.ang == null ? 4 + Math.random() * 9 : 12 + Math.random() * 9;
+    confetti.parts.push({
+      x: o.x, y: o.y, vx: Math.cos(ang) * speed, vy: Math.sin(ang) * speed - (o.ang == null ? 4 : 0),
+      rot: Math.random() * 6.28, vr: (Math.random() - 0.5) * 0.35, w: 6 + Math.random() * 6, h: 9 + Math.random() * 9,
+      colour: colours[Math.floor(Math.random() * colours.length)], flip: Math.random() * 6.28, circle: Math.random() < 0.25,
+    });
+  }
+  if (!confetti.raf) confetti.raf = requestAnimationFrame(confettiFrame);
+}
+function confettiFrame() {
+  const c = $('confetti'), ctx = c.getContext('2d'), dpr = window.devicePixelRatio || 1;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, innerWidth, innerHeight);
+  confetti.parts = confetti.parts.filter(p => p.y < innerHeight + 40);
+  for (const p of confetti.parts) {
+    p.vy += 0.28; p.vx *= 0.985; p.vy *= 0.99; p.x += p.vx; p.y += p.vy; p.rot += p.vr; p.flip += 0.18;
+    ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.scale(1, Math.cos(p.flip));
+    ctx.fillStyle = p.colour;
+    if (p.circle) { ctx.beginPath(); ctx.arc(0, 0, p.w / 2, 0, 6.28); ctx.fill(); }
+    else ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+    ctx.restore();
+  }
+  confetti.raf = confetti.parts.length ? requestAnimationFrame(confettiFrame) : 0;
+}
+
+// Show level-ups one at a time
+const celebrateQueue = [];
+let celebrating = false, luTimers = [];
+function celebrate(item) { celebrateQueue.push(item); if (!celebrating) nextCelebration(); }
+function nextCelebration() {
+  const it = celebrateQueue.shift();
+  if (!it) { celebrating = false; return; }
+  celebrating = true;
+  showLevelUp(it);
+}
+function showLevelUp({ key, from, to, L }) {
+  const R = LEVEL_RULES[key], box = $('lvlUp'), badge = $('luBadge');
+  luTimers.forEach(clearTimeout); luTimers = [];
+  const later = (ms, fn) => luTimers.push(setTimeout(fn, ms));
+  const unlocked = tierIndex(to) > tierIndex(from);
+  box.style.setProperty('--tier', levelColour(from));
+  $('luIcon').textContent = R.icon;
+  $('luTrack').textContent = `${R.name}`;
+  $('luNum').textContent = from;
+  $('luUnlock').hidden = true;
+  $('luBar').style.width = '0%';
+  $('luSub').textContent = L.need ? `${Math.round(L.need - L.into)} XP to Lv ${to + 1}` : 'Max level reached!';
+  badge.classList.remove('final', 'pop');
+  box.classList.remove('closing');
+  box.hidden = false;
+  if (navigator.vibrate) navigator.vibrate([30, 40, 30]);
+
+  // Count up through each level gained, then the big finish
+  const steps = to - from, stepMs = Math.max(140, Math.min(320, 900 / steps));
+  for (let i = 1; i <= steps; i++) {
+    later(450 + i * stepMs, () => {
+      const lv = from + i;
+      $('luNum').textContent = lv;
+      box.style.setProperty('--tier', levelColour(lv));
+      badge.classList.remove('pop'); void badge.offsetWidth; badge.classList.add('pop');
+      if (i < steps) sfx.tick(i);
+      else {
+        badge.classList.add('final');
+        sfx.levelUp();
+        const col = levelColour(lv);
+        confettiBurst([col, col, '#ffffff', '#ffd43b', levelColour(Math.max(1, lv - 5))], 140, 'centre');
+        later(250, () => confettiBurst([col, '#ffffff', '#ffd43b'], 90, 'cannons'));
+        $('luBar').style.width = Math.min(1, L.progress) * 100 + '%';
+        if (unlocked) later(700, () => {
+          $('luUnlock').innerHTML = `<i></i>New colour unlocked: ${TIER_NAMES[tierIndex(to)]}`;
+          $('luUnlock').hidden = false;
+          sfx.unlock();
+          confettiBurst([col, col, '#ffffff', '#ffd43b'], 200, 'cannons');
+          later(350, () => confettiBurst([col, '#ffffff'], 120, 'centre'));
+        });
+      }
+    });
+  }
+  later(9000, closeLevelUp);   // closes itself if left alone
+}
+function closeLevelUp() {
+  const box = $('lvlUp');
+  if (box.hidden) return;
+  luTimers.forEach(clearTimeout); luTimers = [];
+  box.classList.add('closing');
+  setTimeout(() => { box.hidden = true; box.classList.remove('closing'); nextCelebration(); }, 280);
+}
+$('luBtn').addEventListener('click', e => { e.stopPropagation(); closeLevelUp(); });
+$('lvlUp').addEventListener('click', () => { if (!$('luBadge').classList.contains('final')) return; closeLevelUp(); });
+
+// "+40 XP" floating up from the badge after you log something
+function showXPGain(key, delta, i) {
+  const badge = document.querySelector(`.lvl[data-key="${key}"]`);
+  const el = document.createElement('div');
+  el.className = 'xp-float' + (delta < 0 ? ' neg' : '');
+  el.textContent = `${delta > 0 ? '+' : '−'}${Math.round(Math.abs(delta))} XP ${LEVEL_RULES[key].icon}`;
+  if (badge && delta > 0) el.style.setProperty('--tier', getComputedStyle(badge).getPropertyValue('--tier'));
+  const r = badge ? badge.getBoundingClientRect() : null;
+  if (r && r.bottom > 0 && r.top < innerHeight) { el.style.left = (r.right + 8) + 'px'; el.style.top = (r.top - 2) + 'px'; }
+  else { el.style.left = '50%'; el.style.marginLeft = '-48px'; el.style.top = `calc(env(safe-area-inset-top) + ${16 + i * 34}px)`; }
+  el.style.animationDelay = (i * 0.12) + 's';
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 2000 + i * 120);
+  if (badge) { badge.classList.remove('bump'); void badge.offsetWidth; badge.classList.add('bump'); }
+}
+
 let toastTimer;
 function toast(msg) {
   const el = $('toast');
@@ -1211,7 +1466,8 @@ function toast(msg) {
   toastTimer = setTimeout(() => { el.hidden = true; }, 3200);
 }
 
-function renderPlayer() {
+let xpSnap = null, userEdited = false, announceTimer;
+function renderPlayer(announce = true) {
   const L = computeLevels();
   $('lvRow').innerHTML = Object.keys(LEVEL_RULES).map(key => {
     const R = LEVEL_RULES[key], lv = L[key].level;
@@ -1219,16 +1475,30 @@ function renderPlayer() {
     return `<button class="lvl${R.main ? ' lvl-main' : ''}" data-key="${key}" aria-label="${R.name} level ${lv}" style="--tier:${levelColour(lv)}">
       <span class="lv-top"><span>${R.icon}</span>Lv <b>${lv}</b></span><span class="lv-bar"><i style="width:${fill}%"></i></span></button>`;
   }).join('');
-  // Celebrate (or commiserate) when a level changes
+  if (!announce) { renderProfile(); return; }
+
+  // XP you just earned (or lost) by logging
+  if (xpSnap && userEdited) {
+    let i = 0, anyUp = false, anyDown = false;
+    for (const key of Object.keys(LEVEL_RULES)) {
+      const d = L[key].xp - (xpSnap[key] || 0);
+      if (Math.abs(d) >= 1) { showXPGain(key, d, i++); if (d > 0) anyUp = true; else anyDown = true; }
+    }
+    if (anyUp) sfx.xp(true); else if (anyDown) sfx.xp(false);
+  }
+  xpSnap = Object.fromEntries(Object.keys(LEVEL_RULES).map(k => [k, L[k].xp]));
+  userEdited = false;
+
+  // Celebrate level-ups; a quiet note for level-downs
   const seen = readJSON('habit-tracker:levels-seen', null);
   if (seen) {
-    const msgs = [];
+    const downs = [];
     for (const key of Object.keys(LEVEL_RULES)) {
-      const d = L[key].level - (seen[key] || 1), R = LEVEL_RULES[key];
-      if (d > 0) msgs.push(`${R.icon} ${R.name} level up! Lv ${L[key].level}`);
-      if (d < 0) msgs.push(`${R.icon} ${R.name} dropped to Lv ${L[key].level}`);
+      const before = seen[key] || 1, now = L[key].level, R = LEVEL_RULES[key];
+      if (now > before) celebrate({ key, from: before, to: now, L: L[key] });
+      if (now < before) downs.push(`${R.icon} ${R.name} dropped to Lv ${now}`);
     }
-    if (msgs.length) toast(msgs.join('\n'));
+    if (downs.length) toast(downs.join('\n'));
   }
   writeJSON('habit-tracker:levels-seen', Object.fromEntries(Object.keys(LEVEL_RULES).map(k => [k, L[k].level])));
   renderProfile();
@@ -1934,6 +2204,7 @@ $('appVersion').textContent = `Updated ${APP_VERSION}`;
 
 renderCalSettings();
 
+renderSoundSetting();
 renderPlayer();
 
 /* ---------- Start ---------- */

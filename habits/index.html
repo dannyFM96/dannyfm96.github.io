@@ -566,6 +566,24 @@
   #tab-today.locked .card:not(#weekCard) { opacity: .72; }
   #tab-today.locked .card:not(#weekCard) button, #tab-today.locked .card:not(#weekCard) input { pointer-events: none; }
 
+  /* Calendar header: month on the left, small arrows on the right */
+  .cal-head { gap: 2px; margin: 2px 0 10px; }
+  .cal-head .month-title { flex: 1; text-align: left; font-size: 23px; padding-left: 2px; }
+  .cal-head .month-title small { color: var(--muted); font-weight: 600; margin-left: 4px; }
+  .cal-head .arrow { background: none !important; border: 0 !important; width: 36px; height: 36px; font-size: 26px; color: var(--muted); border-radius: 10px; }
+  .cal-head .arrow:active:not(:disabled) { background: var(--card) !important; }
+  .cal-head .arrow:disabled { opacity: .25; }
+  /* Week dot column */
+  .cal .dow.wk { text-align: right; font-size: 10px; opacity: .6; padding-right: 0; }
+  #cal { touch-action: pan-y; }
+  /* Summary: one compact row */
+  .sum-row { display: grid; grid-template-columns: repeat(4, 1fr); }
+  .sum-item { text-align: center; padding: 2px 4px; }
+  .sum-item + .sum-item { border-left: 1px solid var(--line); }
+  .sum-item .v { font-family: var(--round); font-size: 18px; font-weight: 800; white-space: nowrap; }
+  .sum-item .v .se { font-size: 14px; margin-right: 4px; }
+  .sum-item .k { color: var(--muted); font-size: 11.5px; margin-top: 1px; white-space: nowrap; }
+
   /* Past day overview */
   .day-head { display: flex; align-items: center; gap: 14px; margin: 4px 0 16px; }
   .day-head .big { width: 60px; height: 60px; border-radius: 16px; flex: none; display: flex; align-items: center; justify-content: center;
@@ -712,9 +730,9 @@
 
   <!-- CALENDAR -->
   <section class="tab" id="tab-calendar">
-    <div class="month-bar">
-      <button class="arrow" id="prevMonth" aria-label="Previous month">‹</button>
+    <div class="month-bar cal-head">
       <div class="month-title" id="monthTitle"></div>
+      <button class="arrow" id="prevMonth" aria-label="Previous month">‹</button>
       <button class="arrow" id="nextMonth" aria-label="Next month">›</button>
     </div>
     <div class="cal" id="cal"></div>
@@ -726,7 +744,7 @@
           <button data-v="month" class="on">Month</button>
         </div>
       </div>
-      <div class="grid" id="monthStats"></div>
+      <div class="sum-row" id="monthStats"></div>
     </div>
     <p class="note">Tap a day to see how it went. Today and the 2 days before it can still be edited.</p>
   </section>
@@ -833,7 +851,7 @@
 
 <script>
 // Bump this with every update so you can check which version your phone has loaded (⚙︎ menu)
-const APP_VERSION = '1 Dec 2026, 5:35 pm';
+const APP_VERSION = '1 Dec 2026, 7:48 pm';
 /* ---------- Storage ---------- */
 const KEY_DATA = 'habit-tracker:entries';
 const KEY_DIRTY = 'habit-tracker:dirty';
@@ -1196,14 +1214,14 @@ function renderCalSettings() {
 
 function renderCalendar() {
   const y = calMonth.getFullYear(), m = calMonth.getMonth();
-  $('monthTitle').textContent = `${MONTHS[m]} ${y}`;
+  $('monthTitle').innerHTML = `${MONTHS[m]} <small>${y}</small>`;
   const now = new Date();
   $('nextMonth').disabled = y > now.getFullYear() || (y === now.getFullYear() && m >= now.getMonth());
 
   const cal = $('cal');
   cal.innerHTML = '';
-  ['M','T','W','T','F','S','S',''].forEach(d => {
-    const el = document.createElement('div'); el.className = 'dow'; el.textContent = d; cal.appendChild(el);
+  ['M','T','W','T','F','S','S','Wk'].forEach(d => {
+    const el = document.createElement('div'); el.className = 'dow' + (d === 'Wk' ? ' wk' : ''); el.textContent = d; cal.appendChild(el);
   });
   const first = new Date(y, m, 1);
   const offset = (first.getDay() + 6) % 7; // Monday first
@@ -1735,7 +1753,7 @@ function summarise(fromStr, toStr) {
 
 function renderSummary() {
   document.querySelectorAll('#sumToggle button').forEach(b => b.classList.toggle('on', b.dataset.v === sumMode));
-  const tile = (emoji, v, k) => `<div class="stat"><div class="v"><span class="se">${emoji}</span>${v}</div><div class="k">${k}</div></div>`;
+  const tile = (emoji, v, k) => `<div class="sum-item"><div class="v"><span class="se">${emoji}</span>${v}</div><div class="k">${k}</div></div>`;
   const avgRating = S => S.rated
     ? `<span style="color:${ratingColour(Math.round(S.ratingSum / S.rated))}">${fmt(S.ratingSum / S.rated)}</span>` : '–';
 
@@ -1755,10 +1773,10 @@ function renderSummary() {
   }
   // Same tiles in the same order for week and month
   const tiles = [
-    tile('😊', avgRating(S), `average day${S.rated ? ` · ${S.rated} rated` : ''}`),
-    tile('🏃', S.active, `active day${S.active === 1 ? '' : 's'}${S.days ? ` of ${S.days}` : ''}`),
+    tile('😊', avgRating(S), 'avg day'),
+    tile('🏃', S.active, `active day${S.active === 1 ? '' : 's'}`),
     tile('👟', `${fmt(S.km)}<span class="unit-v">km</span>`, `${S.runs} run${S.runs === 1 ? '' : 's'}`),
-    tile('🏋️', S.gym, `gym session${S.gym === 1 ? '' : 's'}`),
+    tile('🏋️', S.gym, 'gym'),
   ];
   $('monthStats').innerHTML = tiles.join('');
 }
@@ -1769,6 +1787,18 @@ document.querySelectorAll('#sumToggle button').forEach(b => b.addEventListener('
 }));
 $('prevMonth').addEventListener('click', () => { calMonth = new Date(calMonth.getFullYear(), calMonth.getMonth() - 1, 1); renderCalendar(); });
 $('nextMonth').addEventListener('click', () => { calMonth = new Date(calMonth.getFullYear(), calMonth.getMonth() + 1, 1); renderCalendar(); });
+// Swipe the calendar left/right to change month
+(() => {
+  let sx = 0, sy = 0, tracking = false;
+  $('cal').addEventListener('touchstart', e => { const t = e.touches[0]; sx = t.clientX; sy = t.clientY; tracking = true; }, { passive: true });
+  $('cal').addEventListener('touchend', e => {
+    if (!tracking) return; tracking = false;
+    const t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy;
+    if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+    const btn = dx < 0 ? $('nextMonth') : $('prevMonth');
+    if (!btn.disabled) btn.click();
+  }, { passive: true });
+})();
 
 /* ---------- Week score ----------
    Each part scores 0 (worst) → 1 (perfect). Weighted total × 10 = week score.

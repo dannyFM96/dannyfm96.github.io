@@ -804,7 +804,7 @@
 
 <script>
 // Bump this with every update so you can check which version your phone has loaded (⚙︎ menu)
-const APP_VERSION = '1 Dec 2026, 4:05 pm';
+const APP_VERSION = '1 Dec 2026, 5:12 pm';
 /* ---------- Storage ---------- */
 const KEY_DATA = 'habit-tracker:entries';
 const KEY_DIRTY = 'habit-tracker:dirty';
@@ -1262,7 +1262,8 @@ function computeLevels() {
   const first = firstEntryDate(), t = todayStr();
   for (const key of Object.keys(LEVEL_RULES)) {
     const R = LEVEL_RULES[key];
-    let xp = 0; const history = [];
+    // peak = highest level you reached and later fell back from (so it isn't "new" if you regain it)
+    let xp = 0, peak = 1, topSoFar = 1; const history = [];
     let thisWeek = { earned: 0, counts: false, stats: weekStats(mondayOf(new Date()), null, t) };
     if (first) {
       const firstMon = mondayOf(parseYmd(first));
@@ -1277,13 +1278,19 @@ function computeLevels() {
         let weekly = null;
         if (complete && mon >= firstFull) { weekly = R.week(stats); if (weekly) xp += weekly.xp; }
         xp = Math.max(0, xp);
-        if (complete) history.push({ monday: new Date(mon), earned, weekly, change: levelFromXP(xp) - before });
+        if (complete) {
+          history.push({ monday: new Date(mon), earned, weekly, change: levelFromXP(xp) - before });
+          const after = levelFromXP(xp);
+          topSoFar = Math.max(topSoFar, before);
+          if (after < topSoFar) peak = Math.max(peak, topSoFar);
+          topSoFar = Math.max(topSoFar, after);
+        }
         else thisWeek = { earned, counts: mon >= firstFull, stats };   // counts: weekly bonus applies to this week
       }
     }
     const level = levelFromXP(xp);
     const into = xp - xpAtLevel(level), need = level >= MAX_LEVEL ? 0 : xpToNext(level);
-    out[key] = { level, xp, into, need, progress: need ? into / need : 1, history, thisWeek };
+    out[key] = { level, xp, into, need, progress: need ? into / need : 1, history, thisWeek, peak };
   }
   return out;
 }
@@ -1389,7 +1396,12 @@ function showLevelUp({ key, from, to, L }) {
   const R = LEVEL_RULES[key], box = $('lvlUp'), badge = $('luBadge');
   luTimers.forEach(clearTimeout); luTimers = [];
   const later = (ms, fn) => luTimers.push(setTimeout(fn, ms));
-  const unlocked = tierIndex(to) > tierIndex(from);
+  // Best level ever reached on this track: remembered on the phone, and rebuilt from past weeks
+  const best = readJSON('habit-tracker:best-levels', {});
+  const prevBest = Math.max(best[key] || 1, L.peak || 1, from);
+  const unlocked = tierIndex(to) > tierIndex(prevBest);          // a colour you've never had
+  const regained = !unlocked && tierIndex(to) > tierIndex(from);  // back to a colour you've had before
+  writeJSON('habit-tracker:best-levels', { ...best, [key]: Math.max(prevBest, to) });
   box.style.setProperty('--tier', levelColour(from));
   $('luIcon').textContent = R.icon;
   $('luTrack').textContent = `${R.name}`;
@@ -1418,6 +1430,10 @@ function showLevelUp({ key, from, to, L }) {
         confettiBurst([col, col, '#ffffff', '#ffd43b', levelColour(Math.max(1, lv - 5))], 140, 'centre');
         later(250, () => confettiBurst([col, '#ffffff', '#ffd43b'], 90, 'cannons'));
         $('luBar').style.width = Math.min(1, L.progress) * 100 + '%';
+        if (regained) later(700, () => {
+          $('luUnlock').innerHTML = `<i></i>Back to ${TIER_NAMES[tierIndex(to)]}`;
+          $('luUnlock').hidden = false;
+        });
         if (unlocked) later(700, () => {
           $('luUnlock').innerHTML = `<i></i>New colour unlocked: ${TIER_NAMES[tierIndex(to)]}`;
           $('luUnlock').hidden = false;
@@ -1500,6 +1516,15 @@ function renderPlayer(announce = true) {
     }
     if (downs.length) toast(downs.join('\n'));
   }
+  // Remember the best level reached on each track (used for "new colour unlocked")
+  const best = readJSON('habit-tracker:best-levels', {});
+  let changed = false;
+  for (const key of Object.keys(LEVEL_RULES)) {
+    const seenLv = seen ? (seen[key] || 1) : 1;
+    const top = Math.max(best[key] || 1, L[key].peak || 1, seenLv);
+    if (top !== best[key]) { best[key] = top; changed = true; }
+  }
+  if (changed) writeJSON('habit-tracker:best-levels', best);
   writeJSON('habit-tracker:levels-seen', Object.fromEntries(Object.keys(LEVEL_RULES).map(k => [k, L[k].level])));
   renderProfile();
 }

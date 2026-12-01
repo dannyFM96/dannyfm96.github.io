@@ -175,7 +175,7 @@
   .wp-bar .fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 4px; }
   .wp-bar .mark { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--text); opacity: .55; border-radius: 1px; }
 
-  .wp-minis { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 2px; }
+  .wp-minis { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 2px; }
   .wp-mini { background: var(--card2); border-radius: 12px; padding: 9px 10px; }
   .wp-mini .v { font-family: var(--round); font-size: 19px; font-weight: 800; }
   .wp-mini .k { font-size: 11.5px; color: var(--muted); margin-top: 1px; }
@@ -566,6 +566,14 @@
   #tab-today.locked .card:not(#weekCard) { opacity: .72; }
   #tab-today.locked .card:not(#weekCard) button, #tab-today.locked .card:not(#weekCard) input { pointer-events: none; }
 
+  /* Exercise days */
+  .day.active-day { background: #33ccff !important; border-color: transparent !important; }
+  .day.active-day .num { color: #0d1b24 !important; font-weight: 800; }
+  .day.active-day .km-tag { color: rgba(13,27,36,.85) !important; }
+  .day .corner.beer { display: flex; flex-direction: column; align-items: center; gap: 1px; }
+  .day .corner.beer b { font-family: var(--round); font-size: clamp(7px, 1.8cqw, 10px); font-weight: 800; color: var(--muted); line-height: 1; }
+  .day.active-day .corner.beer b { color: #0d1b24; }
+
   /* Calendar header: month on the left, small arrows on the right */
   .cal-head { gap: 2px; margin: 2px 0 10px; }
   .cal-head .month-title { flex: 1; text-align: left; font-size: 23px; padding-left: 2px; }
@@ -577,7 +585,7 @@
   .cal .dow.wk { text-align: right; font-size: 10px; opacity: .6; padding-right: 0; }
   #cal { touch-action: pan-y; }
   /* Summary: one compact row */
-  .sum-row { display: grid; grid-template-columns: repeat(4, 1fr); }
+  .sum-row { display: grid; grid-template-columns: repeat(3, 1fr); }
   .sum-item { text-align: center; padding: 2px 4px; }
   .sum-item + .sum-item { border-left: 1px solid var(--line); }
   .sum-item .v { font-family: var(--round); font-size: 18px; font-weight: 800; white-space: nowrap; }
@@ -659,11 +667,6 @@
     </div>
 
     <div class="card">
-      <div class="rate-q"><b>How was your day?</b><span id="rateWord">Tap a number</span></div>
-      <div class="rating" id="rating"></div>
-    </div>
-
-    <div class="card">
       <div class="row">
         <div class="emoji">👟</div>
         <div class="label">Run</div>
@@ -689,20 +692,6 @@
           <input type="number" inputmode="decimal" min="0" step="0.1" id="f-drinks">
           <button data-d="1" aria-label="More">+</button>
         </div>
-      </div>
-      <div class="row">
-        <div class="emoji">🍔</div>
-        <div class="label">Takeaway bought</div>
-        <div class="stepper" data-field="meals" data-step="1">
-          <button data-d="-1" aria-label="Less">−</button>
-          <input type="number" inputmode="numeric" min="0" step="1" id="f-meals">
-          <button data-d="1" aria-label="More">+</button>
-        </div>
-      </div>
-      <div class="row">
-        <div class="emoji">🍽️</div>
-        <div class="label" id="dinnerLabel">Dinner</div>
-        <button class="dinner-btn" id="f-dinner"></button>
       </div>
     </div>
 
@@ -781,11 +770,6 @@
   <div class="sheet" id="weekSheet"></div>
 </div>
 
-<!-- DINNER PICKER -->
-<div class="overlay" id="dinnerOverlay">
-  <div class="sheet" id="dinnerSheet"></div>
-</div>
-
 <!-- SETTINGS -->
 <div class="overlay" id="overlay">
   <div class="sheet">
@@ -826,20 +810,17 @@
     <h2 style="margin-top:24px">Calendar</h2>
     <div class="set-list">
       <div class="set-row"><span>🍺 Show drinks</span><button class="check" id="showDrinks" aria-label="Show drinks on the calendar">✓</button></div>
-      <div class="set-row"><span>🍔 Show takeaway</span><button class="check" id="showTakeaway" aria-label="Show takeaway on the calendar">✓</button></div>
     </div>
 
     <h2 style="margin-top:24px">Calendar key</h2>
     <div class="key">
       <div><span class="k-big">👟</span>Run</div>
       <div><span class="k-big">🏋️</span>Gym</div>
-      <div><span>🍺</span>1–2 drinks</div>
-      <div><span>🍷</span>3+ drinks</div>
-      <div><span>🍔</span>Takeaway bought</div>
+      <div><span>🍺</span>Drinks (number below)</div>
+      <div><span style="display:inline-block;width:14px;height:14px;border-radius:4px;background:#33ccff"></span>Run or gym day</div>
     </div>
-    <p>Run and gym show under the date. Drinks sit in the top-left corner of each day and takeaway bought in the top-right.</p>
-    <p><b>Day colour</b> = how your day was, from red (1) to green (10).<br>
-       <b>Dot</b> beside each week = your week score (same colours). Tap a dot to see how it was worked out. A ringed dot means the week is still in progress.</p>
+    <p>Run and gym show under the date, with your km. Drinks sit in the top-left corner of each day, with how many you had.</p>
+    <p><b>Dot</b> beside each week = your week score, from red (1) to green (10). Tap a dot to see how it was worked out. A ringed dot means the week is still in progress.</p>
     <div class="key-scale" id="keyScale"></div>
 
     <div class="btns">
@@ -851,7 +832,7 @@
 
 <script>
 // Bump this with every update so you can check which version your phone has loaded (⚙︎ menu)
-const APP_VERSION = '1 Dec 2026, 7:48 pm';
+const APP_VERSION = '1 Dec 2026, 8:05 pm';
 /* ---------- Storage ---------- */
 const KEY_DATA = 'habit-tracker:entries';
 const KEY_DIRTY = 'habit-tracker:dirty';
@@ -885,8 +866,7 @@ const MON_SHORT = MONTHS.map(m => m.slice(0, 3));
 // coffees is no longer used but stays in the data so the Google Sheet columns keep lining up
 // dinner is kept last so it only ever adds a sheet column, never moves one
 function blank(date) { return { date, drinks: 0, meals: 0, coffees: 0, run: false, km: 0, gym: false, rating: 0, updated: 0, dinner: '' }; }
-const WINE_FROM = 3; // this many drinks or more shows 🍷 instead of 🍺
-const drinkEmoji = n => n >= WINE_FROM ? '🍷' : '🍺';
+const drinkEmoji = () => '🍺';
 
 // 1 = bright red → 5 ≈ yellow → 10 = bright green
 function ratingColour(r) {
@@ -914,7 +894,7 @@ function setEntry(date, patch) {
 /* ---------- Draft (Today page) ----------
    What you tap on the Today page is a draft until you press Submit. Drafts are kept on the
    phone (so closing the app doesn't lose them) but don't count, sync or earn XP until submitted. */
-const FORM_FIELDS = ['drinks', 'meals', 'run', 'km', 'gym', 'rating', 'dinner'];
+const FORM_FIELDS = ['drinks', 'run', 'km', 'gym'];
 let drafts = readJSON('habit-tracker:drafts', {});
 const isSubmitted = ds => !!(entries[ds] && entries[ds].updated);
 const isLocked = (ds = viewDate) => isSubmitted(ds) && !drafts[ds];
@@ -1035,14 +1015,11 @@ function renderToday() {
   $('tab-today').classList.toggle('editing-past', viewDate !== t);
 
   setInput($('f-drinks'), e.drinks);
-  setInput($('f-meals'), e.meals);
   setInput($('f-km'), e.km);
-  renderDinnerRow(e);
   $('f-run').classList.toggle('on', !!e.run);
   $('f-gym').classList.toggle('on', !!e.gym);
   $('kmWrap').classList.toggle('off', !e.run);
   $('drinkEmoji').textContent = drinkEmoji(e.drinks);
-  renderRating();
   renderWeekProgress();
   renderSubmitBar();
 }
@@ -1066,88 +1043,6 @@ document.querySelectorAll('.stepper').forEach(st => {
     }
   });
 });
-
-/* ---------- Dinner ---------- */
-const BOUGHT = 'Bought / takeaway';
-// Dinners you've logged before, most recent first, so they're one tap next time
-function recentDinners(limit) {
-  const seen = new Set(), list = [];
-  for (const d of Object.keys(entries).sort().reverse()) {
-    const n = (entries[d].dinner || '').trim();
-    if (!n || n === BOUGHT || seen.has(n.toLowerCase())) continue;
-    seen.add(n.toLowerCase()); list.push(n);
-    if (list.length >= limit) break;
-  }
-  return list;
-}
-function renderDinnerRow(e) {
-  const btn = $('f-dinner');
-  btn.textContent = e.dinner || 'Choose';
-  btn.classList.toggle('empty', !e.dinner);
-  // From 4pm, nudge for today's dinner if it hasn't been logged
-  const ask = !e.dinner && (viewDate < todayStr() || new Date().getHours() >= 16);
-  $('dinnerLabel').innerHTML = ask ? '<span class="dinner-ask">What was dinner?</span>' : 'Dinner';
-}
-const escH = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-function openDinner() {
-  const cur = formGet().dinner || '';
-  const recent = recentDinners(10);
-  // which dinners were already had in the last 7 days
-  const eaten = {};
-  for (let i = 0; i < 7; i++) { const d = ymd(addDays(new Date(), -i)); const n = entries[d] && entries[d].dinner; if (n && d !== viewDate) eaten[n] = d; }
-  const opt = (name, note) => `<button data-name="${escH(name)}" class="${name === cur ? 'on' : ''}">${escH(name)}${note ? `<small>${escH(note)}</small>` : ''}</button>`;
-  const dayName = d => parseYmd(d).toLocaleDateString(undefined, { weekday: 'short' });
-  let html = `<h2>What was dinner?</h2><p>${escH($('dateSub').textContent)}</p>`;
-  html += `<div class="dinner-list">${opt(BOUGHT, '🍔 counts as takeaway bought')}</div>`;
-  if (recent.length) html += `<div class="dinner-h">Recent dinners</div><div class="dinner-list">${recent.map(n => opt(n, eaten[n] ? 'had ' + dayName(eaten[n]) : '')).join('')}</div>`;
-  html += `<div class="dinner-h">${recent.length ? 'Something else' : 'Type what you had'}</div>
-    <div class="dinner-other"><input id="dinnerText" placeholder="e.g. Spaghetti bolognese" value="${escH(recent.includes(cur) || cur === BOUGHT ? '' : cur)}" enterkeyhint="done"><button id="dinnerTextSave">Save</button></div>
-    <div class="btns">${cur ? '<button class="btn danger" id="dinnerClear">Clear dinner</button>' : ''}<button class="btn" id="dinnerClose">Close</button></div>`;
-  $('dinnerSheet').innerHTML = html;
-  $('dinnerOverlay').classList.add('open');
-}
-function setDinner(name) {
-  const e = formGet();
-  const patch = { dinner: name };
-  if (name === BOUGHT && !e.meals) patch.meals = 1;   // count it as takeaway bought
-  if (e.dinner === BOUGHT && name !== BOUGHT && e.meals === 1) patch.meals = 0; // undo that if changed
-  setDraft(patch);
-  $('dinnerOverlay').classList.remove('open');
-  renderToday();
-}
-$('f-dinner').addEventListener('click', openDinner);
-$('dinnerOverlay').addEventListener('click', ev => {
-  if (ev.target.id === 'dinnerOverlay' || ev.target.id === 'dinnerClose') { $('dinnerOverlay').classList.remove('open'); return; }
-  if (ev.target.id === 'dinnerClear') { setDinner(''); return; }
-  if (ev.target.id === 'dinnerTextSave') { const v = $('dinnerText').value.trim(); if (v) setDinner(v); return; }
-  const b = ev.target.closest('.dinner-list button'); if (b) setDinner(b.dataset.name);
-});
-$('dinnerOverlay').addEventListener('keydown', ev => {
-  if (ev.key === 'Enter' && ev.target.id === 'dinnerText') { ev.preventDefault(); const v = ev.target.value.trim(); if (v) setDinner(v); }
-});
-
-// Day rating buttons
-for (let r = 1; r <= 10; r++) {
-  const b = document.createElement('button');
-  b.textContent = r;
-  b.style.background = ratingColour(r);
-  b.setAttribute('aria-label', `Rate day ${r} out of 10`);
-  b.addEventListener('click', () => {
-    const cur = formGet().rating || 0;
-    setDraft({ rating: cur === r ? 0 : r }); // tap again to clear
-    renderRating();
-  });
-  $('rating').appendChild(b);
-}
-function renderRating() {
-  const r = formGet().rating || 0;
-  $('rating').classList.toggle('none', !r);
-  [...$('rating').children].forEach((b, i) => b.classList.toggle('on', i + 1 === r));
-  const words = ['', 'Rough', 'Rough', 'Below par', 'Below par', 'Okay', 'Okay', 'Good', 'Good', 'Great', 'Great'];
-  const w = $('rateWord');
-  w.textContent = r ? `${r} · ${words[r]} day` : 'Tap a number';
-  w.style.color = r ? ratingColour(r) : '';
-}
 
 $('f-km').addEventListener('input', () => {
   const km = num($('f-km').value);
@@ -1194,18 +1089,16 @@ function emojisFor(e) {
   const wrap = l => l.map(x => `<span>${x}</span>`).join('');
   return `<span class="emo-top">${wrap(top)}</span>`
     + (e.run && e.km > 0 ? `<span class="km-tag">${fmt(e.km)} km</span>` : '')
-    + (calShow.drinks && e.drinks > 0 ? `<span class="corner tl">${drinkEmoji(e.drinks)}</span>` : '')
-    + (calShow.takeaway && e.meals > 0 ? `<span class="corner tr">🍔</span>` : '');
+    + (calShow.drinks && e.drinks > 0 ? `<span class="corner tl beer">🍺<b>${fmt(e.drinks)}</b></span>` : '');
 }
 
 // Calendar display settings (⚙︎ menu), saved on this phone
-let calShow = { drinks: true, takeaway: true, ...readJSON('habit-tracker:calendar-show', {}) };
+let calShow = { drinks: true, ...readJSON('habit-tracker:calendar-show', {}) };
 function renderCalSettings() {
   $('showDrinks').classList.toggle('on', calShow.drinks);
-  $('showTakeaway').classList.toggle('on', calShow.takeaway);
 }
-['showDrinks', 'showTakeaway'].forEach(id => $(id).addEventListener('click', () => {
-  const key = id === 'showDrinks' ? 'drinks' : 'takeaway';
+['showDrinks'].forEach(id => $(id).addEventListener('click', () => {
+  const key = 'drinks';
   calShow[key] = !calShow[key];
   writeJSON('habit-tracker:calendar-show', calShow);
   renderCalSettings();
@@ -1235,8 +1128,8 @@ function renderCalendar() {
     const ds = ymd(new Date(y, m, day));
     const e = getEntry(ds);
     const btn = document.createElement('button');
-    btn.className = 'day' + (ds === t ? ' today' : '') + (ds > t ? ' future' : '') + (e.rating ? ' rated' : '');
-    if (e.rating) btn.style.background = ratingColour(e.rating);
+    // Blue when you ran or went to the gym that day
+    btn.className = 'day' + (ds === t ? ' today' : '') + (ds > t ? ' future' : '') + (e.run || e.gym ? ' active-day' : '');
     btn.innerHTML = `<span class="num">${day}</span>${emojisFor(e)}`;
     if (ds < t) btn.addEventListener('click', () => showDay(ds));
     else if (ds === t) btn.addEventListener('click', () => { viewDate = t; showTab('today'); });
@@ -1694,16 +1587,16 @@ $('avatarBtn').addEventListener('click', () => openSettings());
 function showDay(ds) {
   const e = getEntry(ds);
   const d = parseYmd(ds);
-  const words = ['', 'Rough', 'Rough', 'Below par', 'Below par', 'Okay', 'Okay', 'Good', 'Good', 'Great', 'Great'];
+  const active = e.run || e.gym;
   const item = (ic, name, value, has) =>
     `<div class="day-item"><span class="ic">${ic}</span><span class="nm">${name}</span><span class="vl${has ? '' : ' no'}">${value}</span></div>`;
   const canEdit = ds >= editableFrom();
   $('daySheet').innerHTML = `
     <div class="day-head">
-      <div class="big${e.rating ? '' : ' none'}" style="${e.rating ? `background:${ratingColour(e.rating)}` : ''}">${e.rating || '–'}</div>
+      <div class="big${active ? '' : ' none'}" style="${active ? 'background:#33ccff' : ''}">${active ? '💪' : '–'}</div>
       <div>
         <h2>${d.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</h2>
-        <p>${e.rating ? `${words[e.rating]} day` : 'Day not rated'}</p>
+        <p>${active ? 'Active day' : 'Rest day'}</p>
       </div>
     </div>
     <div class="day-list">
@@ -1712,8 +1605,6 @@ function showDay(ds) {
     </div>
     <div class="day-list">
       ${item(drinkEmoji(e.drinks), 'Standard drinks', e.drinks ? fmt(e.drinks) : 'None', e.drinks > 0)}
-      ${item('🍔', 'Takeaway bought', e.meals || 'None', e.meals > 0)}
-      ${item('🍽️', 'Dinner', e.dinner ? escH(e.dinner) : 'Not logged', !!e.dinner)}
     </div>
     ${canEdit ? '<p class="day-note">You can still edit this day.</p>' : ''}
     <div class="btns">
@@ -1773,10 +1664,9 @@ function renderSummary() {
   }
   // Same tiles in the same order for week and month
   const tiles = [
-    tile('😊', avgRating(S), 'avg day'),
-    tile('🏃', S.active, `active day${S.active === 1 ? '' : 's'}`),
     tile('👟', `${fmt(S.km)}<span class="unit-v">km</span>`, `${S.runs} run${S.runs === 1 ? '' : 's'}`),
     tile('🏋️', S.gym, 'gym'),
+    tile('🍺', fmt(S.drinks), `drink${S.drinks === 1 ? '' : 's'}`),
   ];
   $('monthStats').innerHTML = tiles.join('');
 }
@@ -1804,7 +1694,7 @@ $('nextMonth').addEventListener('click', () => { calMonth = new Date(calMonth.ge
    Each part scores 0 (worst) → 1 (perfect). Weighted total × 10 = week score.
    Tweak the numbers in WEEK_RULES to change how weeks are judged. */
 const WEEK_RULES = {
-  weights: { exercise: 0.45, alcohol: 0.35, meals: 0.20 },
+  weights: { exercise: 0.70, alcohol: 0.30 },
   exerciseTarget: 5,        // runs + gym sessions for a perfect score
   exerciseMaxCredit: 7,     // sessions above target (up to this many) earn bonus that can offset other areas
   exerciseBonusRate: 0.5,   // each extra session counts as half a session
@@ -1812,8 +1702,6 @@ const WEEK_RULES = {
   weekdayDrinkDaysWorst: 2, // drinking on this many weeknights = worst weeknight score (1 night = half)
   weekendDrinksPerfect: 5,  // up to this many weekend drinks = perfect
   weekendDrinksWorst: 10,   // this many or more = worst
-  mealsPerfect: 2,          // 2 or fewer = perfect ("less than 3")
-  mealsWorst: 10,
 };
 
 const clamp01 = x => Math.max(0, Math.min(1, x));
@@ -1848,16 +1736,15 @@ function weekScore(monday) {
   const weeknight = clamp01(1 - weekdayDrinkDays / R.weekdayDrinkDaysWorst);
   const weekend = lerpDown(weekendDrinks, R.weekendDrinksPerfect, R.weekendDrinksWorst);
   const alcohol = (weeknight + weekend) / 2;
-  const mealsS = lerpDown(meals, R.mealsPerfect, R.mealsWorst);
 
   const W = R.weights;
-  const total = Math.min(1, exercise * W.exercise + alcohol * W.alcohol + mealsS * W.meals);
-  // Points out of 10 (exercise 4.5, alcohol 3.5, meals 2). Lowest shown score is 1 to match the day scale.
+  const total = Math.min(1, exercise * W.exercise + alcohol * W.alcohol);
+  // Points out of 10 (exercise 7, alcohol 3). Lowest shown score is 1.
   const score = Math.max(1, Math.min(10, Math.round(10 * total)));
 
   return {
     score, inProgress, elapsed,
-    parts: { exercise, alcohol, weeknight, weekend, meals: mealsS },
+    parts: { exercise, alcohol, weeknight, weekend },
     raw: { sessions, weekdayDrinkDays, weekdayDrinks, weekendDrinks, meals },
   };
 }
@@ -1892,7 +1779,6 @@ function showWeek(monday) {
     <div class="day-list">
       ${item('🏃', 'Exercise', plural(r.sessions, 'session', 'sessions'), p.exercise, W.exercise)}
       ${item(drinkEmoji(drinks), 'Alcohol', plural(drinks, 'drink', 'drinks'), p.alcohol, W.alcohol)}
-      ${item('🍔', 'Takeaway bought', plural(r.meals, 'time', 'times'), p.meals, W.meals)}
     </div>
     <div class="btns"><button class="btn" id="weekClose">Done</button></div>`;
   $('weekOverlay').classList.add('open');
@@ -1932,7 +1818,6 @@ function renderWeekProgress() {
     `<div class="wp-minis">
       ${mini('👟', `${fmt(S.km)}<span class="unit-v">km</span>`, `${S.runs} run${S.runs === 1 ? '' : 's'}`)}
       ${mini('🏋️', S.gym, `gym session${S.gym === 1 ? '' : 's'}`)}
-      ${mini('📅', `${S.active}<span class="unit-v">/ 7</span>`, 'active days')}
     </div>`;
 }
 
@@ -2109,15 +1994,13 @@ function renderStats() {
   }).join('');
   const moreRows = Object.keys(months).map(Number).sort((a, b) => a - b).map(mo => {
     const M = months[mo];
-    return `<tr><td>${MON_SHORT[mo]}</td><td>${fmt(M.drinks)}</td><td>${M.meals}</td></tr>`;
+    return `<tr><td>${MON_SHORT[mo]}</td><td>${fmt(M.drinks)}</td></tr>`;
   }).join('');
 
   body.innerHTML = `
     <div class="card">
-      <h2>😊 Your days</h2>
+      <h2>⭐ Your weeks</h2>
       <div class="grid">
-        ${stat(rCount ? `<span style="color:${ratingColour(Math.round(rSum / rCount))}">${fmt(rSum / rCount)}</span>` : '–', 'average day rating')}
-        ${stat(bestDays, 'great days (8+)')}
         ${weekAvg ? stat(`<span style="color:${ratingColour(Math.round(weekAvg))}">${fmt(weekAvg)}</span>`, `average week score · ${weekCount} weeks`) : ''}
         ${bestWeek ? stat(bestWeek, 'best week score') : ''}
       </div>
@@ -2170,18 +2053,11 @@ function renderStats() {
         </div>
       </div>
       <div class="card">
-        <h2>🍔 Takeaway bought</h2>
-        <div class="grid">
-          ${stat(meals, 'times bought')}
-          ${stat(fmt(meals / weeks), 'average per week')}
-        </div>
-      </div>
-      <div class="card">
-        <h2>Drinks and takeaway by month</h2>
+        <h2>Drinks by month</h2>
         <table>
-          <thead><tr><th></th><th>🍺</th><th>🍔</th></tr></thead>
+          <thead><tr><th></th><th>🍺</th></tr></thead>
           <tbody>${moreRows}</tbody>
-          <tfoot><tr><td>Total</td><td>${fmt(drinks)}</td><td>${meals}</td></tr></tfoot>
+          <tfoot><tr><td>Total</td><td>${fmt(drinks)}</td></tr></tfoot>
         </table>
       </div>
     </div>
@@ -2310,10 +2186,10 @@ $('disconnectBtn').addEventListener('click', () => {
 });
 
 $('exportBtn').addEventListener('click', async () => {
-  const header = 'Date,Day rating,Standard drinks,Takeaway bought,Run,Run km,Gym,Dinner';
+  const header = 'Date,Standard drinks,Run,Run km,Gym';
   const lines = Object.keys(entries).sort().map(d => {
     const e = entries[d];
-    return [d, e.rating || '', e.drinks, e.meals, e.run ? 'Yes' : 'No', e.km || 0, e.gym ? 'Yes' : 'No', '"' + (e.dinner || '').replace(/"/g, '""') + '"'].join(',');
+    return [d, e.drinks, e.run ? 'Yes' : 'No', e.km || 0, e.gym ? 'Yes' : 'No'].join(',');
   });
   const csv = [header, ...lines].join('\n');
   const name = `habits-${todayStr()}.csv`;

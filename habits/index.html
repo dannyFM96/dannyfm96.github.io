@@ -550,6 +550,22 @@
     .lu-rays, .lu-icon, .lu-title, .lu-badge, .lu-badge.final { animation: none !important; }
   }
 
+  /* Submit / locked day */
+  .submit-bar { margin: 2px 0 14px; }
+  .sb-locked { display: flex; align-items: center; gap: 12px; background: color-mix(in srgb, var(--green) 12%, var(--card));
+    border: 1px solid color-mix(in srgb, var(--green) 45%, transparent); border-radius: 16px; padding: 12px 14px; }
+  .sb-locked > div { flex: 1; }
+  .sb-locked b { font-family: var(--round); font-size: 16px; }
+  .sb-locked small { display: block; color: var(--muted); font-size: 12.5px; margin-top: 1px; }
+  .sb-locked .btn { padding: 9px 18px; font-size: 15px; }
+  .sb-open { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+  .sb-open .sb-note { grid-column: 1 / -1; margin: 2px 0 0; text-align: center; color: var(--muted); font-size: 12.5px; }
+  .sb-submit { font-size: 18px; padding: 16px; box-shadow: 0 6px 20px color-mix(in srgb, var(--green) 35%, transparent); }
+  .sb-open .btn[hidden], .sb-locked[hidden], .sb-open[hidden] { display: none; }
+  .sb-open:has(#sbCancel[hidden]) { grid-template-columns: 1fr; }
+  #tab-today.locked .card:not(#weekCard) { opacity: .72; }
+  #tab-today.locked .card:not(#weekCard) button, #tab-today.locked .card:not(#weekCard) input { pointer-events: none; }
+
   /* Past day overview */
   .day-head { display: flex; align-items: center; gap: 14px; margin: 4px 0 16px; }
   .day-head .big { width: 60px; height: 60px; border-radius: 16px; flex: none; display: flex; align-items: center; justify-content: center;
@@ -669,6 +685,18 @@
         <div class="emoji">🍽️</div>
         <div class="label" id="dinnerLabel">Dinner</div>
         <button class="dinner-btn" id="f-dinner"></button>
+      </div>
+    </div>
+
+    <div class="submit-bar" id="submitBar">
+      <div class="sb-locked" id="sbLocked">
+        <div><b>✅ Submitted</b><small id="sbTime"></small></div>
+        <button class="btn" id="sbEdit">Edit</button>
+      </div>
+      <div class="sb-open" id="sbOpen">
+        <button class="btn primary sb-submit" id="sbSubmit">Submit day</button>
+        <button class="btn" id="sbCancel">Cancel</button>
+        <p class="sb-note" id="sbNote"></p>
       </div>
     </div>
 
@@ -805,7 +833,7 @@
 
 <script>
 // Bump this with every update so you can check which version your phone has loaded (⚙︎ menu)
-const APP_VERSION = '1 Dec 2026, 5:15 pm';
+const APP_VERSION = '1 Dec 2026, 5:35 pm';
 /* ---------- Storage ---------- */
 const KEY_DATA = 'habit-tracker:entries';
 const KEY_DIRTY = 'habit-tracker:dirty';
@@ -865,6 +893,53 @@ function setEntry(date, patch) {
     announceTimer = setTimeout(() => renderPlayer(true), 900);
   }
 }
+/* ---------- Draft (Today page) ----------
+   What you tap on the Today page is a draft until you press Submit. Drafts are kept on the
+   phone (so closing the app doesn't lose them) but don't count, sync or earn XP until submitted. */
+const FORM_FIELDS = ['drinks', 'meals', 'run', 'km', 'gym', 'rating', 'dinner'];
+let drafts = readJSON('habit-tracker:drafts', {});
+const isSubmitted = ds => !!(entries[ds] && entries[ds].updated);
+const isLocked = (ds = viewDate) => isSubmitted(ds) && !drafts[ds];
+function formGet(ds = viewDate) { return drafts[ds] ? { ...getEntry(ds), ...drafts[ds] } : getEntry(ds); }
+function saveDrafts() {
+  for (const d of Object.keys(drafts)) if (d < editableFrom()) delete drafts[d];   // too old to submit
+  writeJSON('habit-tracker:drafts', drafts);
+}
+function setDraft(patch, ds = viewDate) {
+  if (isLocked(ds)) return;
+  const next = { ...formGet(ds), ...patch };
+  drafts[ds] = Object.fromEntries(FORM_FIELDS.map(f => [f, next[f] ?? (f === 'dinner' ? '' : f === 'run' || f === 'gym' ? false : 0)]));
+  saveDrafts();
+  if (ds === viewDate) { $('drinkEmoji').textContent = drinkEmoji(drafts[ds].drinks); renderSubmitBar(); }
+}
+function startEdit(ds = viewDate) {
+  if (!drafts[ds]) { drafts[ds] = Object.fromEntries(FORM_FIELDS.map(f => [f, getEntry(ds)[f] ?? (f === 'dinner' ? '' : 0)])); saveDrafts(); }
+}
+function renderSubmitBar() {
+  const locked = isLocked(), submitted = isSubmitted(viewDate);
+  $('tab-today').classList.toggle('locked', locked);
+  $('sbLocked').hidden = !locked;
+  $('sbOpen').hidden = locked;
+  if (locked) {
+    const at = new Date(entries[viewDate].updated);
+    $('sbTime').textContent = `Locked in at ${at.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}${at.toDateString() !== parseYmd(viewDate).toDateString() ? ' on ' + at.toLocaleDateString(undefined, { weekday: 'short' }) : ''}`;
+  } else {
+    $('sbSubmit').textContent = submitted ? 'Submit changes' : (viewDate === todayStr() ? 'Submit today' : 'Submit day');
+    $('sbCancel').hidden = !submitted;
+    $('sbNote').textContent = submitted ? 'Your changes count once you submit.' : 'Nothing counts until you submit.';
+  }
+}
+function submitDay() {
+  const ds = viewDate, d = drafts[ds] || Object.fromEntries(FORM_FIELDS.map(f => [f, getEntry(ds)[f] ?? (f === 'dinner' ? '' : 0)]));
+  delete drafts[ds]; saveDrafts();
+  setEntry(ds, d);                         // saves, syncs and updates levels
+  clearTimeout(announceTimer);             // celebrate now rather than after the usual pause
+  renderToday();
+  window.scrollTo({ top: 0, behavior: reduceMotion() ? 'auto' : 'smooth' });
+  if (navigator.vibrate) navigator.vibrate(20);
+  setTimeout(() => renderPlayer(true), 450);
+}
+
 const num = v => { const n = parseFloat(v); return isFinite(n) && n > 0 ? Math.round(n * 10) / 10 : 0; };
 const fmt = n => String(Math.round(n * 10) / 10);
 function firstEntryDate() {
@@ -932,7 +1007,7 @@ const EDITABLE_DAYS_BACK = 2;
 const editableFrom = () => ymd(addDays(new Date(), -EDITABLE_DAYS_BACK));
 function renderToday() {
   if (viewDate < editableFrom() || viewDate > todayStr()) viewDate = todayStr();
-  const e = getEntry(viewDate);
+  const e = formGet();
   const d = parseYmd(viewDate);
   const t = todayStr();
   const yest = ymd(addDays(new Date(), -1));
@@ -951,14 +1026,15 @@ function renderToday() {
   $('drinkEmoji').textContent = drinkEmoji(e.drinks);
   renderRating();
   renderWeekProgress();
+  renderSubmitBar();
 }
 
 document.querySelectorAll('.stepper').forEach(st => {
   const field = st.dataset.field;
   const input = st.querySelector('input');
   st.querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
-    const v = Math.max(0, num(getEntry(viewDate)[field]) + Number(b.dataset.d));
-    setEntry(viewDate, { [field]: Math.round(v * 10) / 10 });
+    const v = Math.max(0, num(formGet()[field]) + Number(b.dataset.d));
+    setDraft({ [field]: Math.round(v * 10) / 10 });
     input.value = v ? fmt(v) : '';
   }));
   input.addEventListener('input', () => {
@@ -966,9 +1042,9 @@ document.querySelectorAll('.stepper').forEach(st => {
     if (field !== 'drinks') {
       const whole = Math.floor(v);
       if (String(whole) !== input.value && input.value !== '') input.value = whole || '';
-      setEntry(viewDate, { [field]: whole });
+      setDraft({ [field]: whole });
     } else {
-      setEntry(viewDate, { [field]: v });
+      setDraft({ [field]: v });
     }
   });
 });
@@ -996,7 +1072,7 @@ function renderDinnerRow(e) {
 }
 const escH = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 function openDinner() {
-  const cur = getEntry(viewDate).dinner || '';
+  const cur = formGet().dinner || '';
   const recent = recentDinners(10);
   // which dinners were already had in the last 7 days
   const eaten = {};
@@ -1013,11 +1089,11 @@ function openDinner() {
   $('dinnerOverlay').classList.add('open');
 }
 function setDinner(name) {
-  const e = getEntry(viewDate);
+  const e = formGet();
   const patch = { dinner: name };
   if (name === BOUGHT && !e.meals) patch.meals = 1;   // count it as takeaway bought
   if (e.dinner === BOUGHT && name !== BOUGHT && e.meals === 1) patch.meals = 0; // undo that if changed
-  setEntry(viewDate, patch);
+  setDraft(patch);
   $('dinnerOverlay').classList.remove('open');
   renderToday();
 }
@@ -1039,14 +1115,14 @@ for (let r = 1; r <= 10; r++) {
   b.style.background = ratingColour(r);
   b.setAttribute('aria-label', `Rate day ${r} out of 10`);
   b.addEventListener('click', () => {
-    const cur = getEntry(viewDate).rating || 0;
-    setEntry(viewDate, { rating: cur === r ? 0 : r }); // tap again to clear
+    const cur = formGet().rating || 0;
+    setDraft({ rating: cur === r ? 0 : r }); // tap again to clear
     renderRating();
   });
   $('rating').appendChild(b);
 }
 function renderRating() {
-  const r = getEntry(viewDate).rating || 0;
+  const r = formGet().rating || 0;
   $('rating').classList.toggle('none', !r);
   [...$('rating').children].forEach((b, i) => b.classList.toggle('on', i + 1 === r));
   const words = ['', 'Rough', 'Rough', 'Below par', 'Below par', 'Okay', 'Okay', 'Good', 'Good', 'Great', 'Great'];
@@ -1059,19 +1135,19 @@ $('f-km').addEventListener('input', () => {
   const km = num($('f-km').value);
   const patch = { km };
   if (km > 0) patch.run = true;
-  setEntry(viewDate, patch);
-  $('f-run').classList.toggle('on', !!getEntry(viewDate).run);
-  $('kmWrap').classList.toggle('off', !getEntry(viewDate).run);
+  setDraft(patch);
+  $('f-run').classList.toggle('on', !!formGet().run);
+  $('kmWrap').classList.toggle('off', !formGet().run);
 });
 $('f-run').addEventListener('click', () => {
-  const on = !getEntry(viewDate).run;
-  setEntry(viewDate, on ? { run: true } : { run: false, km: 0 });
+  const on = !formGet().run;
+  setDraft(on ? { run: true } : { run: false, km: 0 });
   if (!on) $('f-km').value = '';
   renderToday();
   if (on) $('f-km').focus();
 });
 $('f-gym').addEventListener('click', () => {
-  setEntry(viewDate, { gym: !getEntry(viewDate).gym });
+  setDraft({ gym: !formGet().gym });
   renderToday();
 });
 // In split view, keep the calendar on the month of the day being edited
@@ -1631,6 +1707,7 @@ function showDay(ds) {
   if (canEdit) $('dayEdit').addEventListener('click', () => {
     $('dayOverlay').classList.remove('open');
     viewDate = ds;
+    startEdit(ds);
     showTab('today');
   });
 }
@@ -2229,6 +2306,11 @@ $('keyScale').innerHTML = Array.from({ length: 10 }, (_, i) =>
 $('appVersion').textContent = `Updated ${APP_VERSION}`;
 
 renderCalSettings();
+
+// Submit / Edit / Cancel on the Today page
+$('sbSubmit').addEventListener('click', submitDay);
+$('sbEdit').addEventListener('click', () => { startEdit(); renderToday(); });
+$('sbCancel').addEventListener('click', () => { delete drafts[viewDate]; saveDrafts(); renderToday(); });
 
 renderSoundSetting();
 renderPlayer();

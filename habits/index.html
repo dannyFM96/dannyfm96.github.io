@@ -517,6 +517,7 @@
   .lu-unlock { display: inline-flex; align-items: center; gap: 8px; margin-top: 12px; padding: 7px 14px; border-radius: 999px;
     background: color-mix(in srgb, var(--tier) 20%, #1d2029); border: 1px solid color-mix(in srgb, var(--tier) 60%, transparent);
     font-weight: 800; font-size: 14px; animation: luSlam .5s cubic-bezier(.2,1.8,.4,1) both; }
+  .lu-unlock[hidden] { display: none; }
   .lu-unlock i { width: 14px; height: 14px; border-radius: 50%; background: var(--tier); box-shadow: 0 0 12px var(--tier); }
   .lu-bar { width: 220px; height: 8px; margin: 18px auto 6px; border-radius: 4px; background: rgba(255,255,255,.12); overflow: hidden; }
   .lu-bar i { display: block; height: 100%; width: 0; border-radius: 4px; background: var(--tier); transition: width 1.1s cubic-bezier(.2,.8,.2,1); }
@@ -804,7 +805,7 @@
 
 <script>
 // Bump this with every update so you can check which version your phone has loaded (⚙︎ menu)
-const APP_VERSION = '1 Dec 2026, 5:12 pm';
+const APP_VERSION = '1 Dec 2026, 5:15 pm';
 /* ---------- Storage ---------- */
 const KEY_DATA = 'habit-tracker:entries';
 const KEY_DIRTY = 'habit-tracker:dirty';

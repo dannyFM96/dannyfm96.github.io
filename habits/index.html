@@ -846,7 +846,7 @@ function pageScrollTo(y, smooth) {
   if (sc) sc.scrollTo({ top: y, behavior: smooth ? 'smooth' : 'auto' });
 }
 // Bump this with every update so you can check which version your phone has loaded (⚙︎ menu)
-const APP_VERSION = '1 Dec 2026, 8:20 pm';
+const APP_VERSION = '1 Dec 2026, 8:25 pm';
 /* ---------- Storage ---------- */
 const KEY_DATA = 'habit-tracker:entries';
 const KEY_DIRTY = 'habit-tracker:dirty';
@@ -1680,8 +1680,10 @@ function renderSummary() {
   const tiles = [
     tile('👟', `${fmt(S.km)}<span class="unit-v">km</span>`, `${S.runs} run${S.runs === 1 ? '' : 's'}`),
     tile('🏋️', S.gym, 'gym'),
-    tile('🍺', fmt(S.drinks), `drink${S.drinks === 1 ? '' : 's'}`),
-  ];
+    // drinks follow the "Show drinks" calendar setting
+    calShow.drinks ? tile('🍺', fmt(S.drinks), `drink${S.drinks === 1 ? '' : 's'}`) : '',
+  ].filter(Boolean);
+  $('monthStats').style.gridTemplateColumns = `repeat(${tiles.length}, 1fr)`;
   $('monthStats').innerHTML = tiles.join('');
 }
 document.querySelectorAll('#sumToggle button').forEach(b => b.addEventListener('click', () => {

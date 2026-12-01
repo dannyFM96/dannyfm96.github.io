@@ -589,7 +589,7 @@
   .day .emo-top { font-size: clamp(11px, 3cqw, 17px); align-items: center; gap: .12em; white-space: nowrap; }
   .day .emo-top .emo { line-height: 1; }
   .day .xp-tag { font-family: var(--round); font-weight: 900; line-height: 1; font-size: .7em; letter-spacing: -.02em;
-    color: #ffd43b; background: rgba(13,27,36,.72); padding: .2em .32em .18em; border-radius: 999px; }
+    color: #ffd43b; text-shadow: 0 0 1px rgba(13,27,36,.85), 0 .5px 1.5px rgba(13,27,36,.45); }
   .day .xp-tag small { font-size: .72em; font-weight: 800; margin-left: .08em; }
   .cal { grid-template-columns: repeat(7, minmax(0, 1fr)) 30px; }
   .cal .day { min-width: 0; overflow: hidden; }
@@ -880,7 +880,7 @@ function pageScrollTo(y, smooth) {
   if (sc) sc.scrollTo({ top: y, behavior: smooth ? 'smooth' : 'auto' });
 }
 // Bump this with every update so you can check which version your phone has loaded (⚙︎ menu)
-const APP_VERSION = '2 Dec 2026, 8:40 am';
+const APP_VERSION = '2 Dec 2026, 8:32 am';
 /* ---------- Storage ---------- */
 const KEY_DATA = 'habit-tracker:entries';
 const KEY_DIRTY = 'habit-tracker:dirty';

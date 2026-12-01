@@ -570,9 +570,11 @@
   .day.active-day { background: #33ccff !important; border-color: transparent !important; }
   .day.active-day .num { color: #0d1b24 !important; font-weight: 800; }
   .day.active-day .km-tag { color: rgba(13,27,36,.85) !important; }
-  .day .corner.beer { display: flex; flex-direction: column; align-items: center; gap: 1px; }
-  .day .corner.beer b { font-family: var(--round); font-size: clamp(7px, 1.8cqw, 10px); font-weight: 800; color: var(--muted); line-height: 1; }
-  .day.active-day .corner.beer b { color: #0d1b24; }
+  /* Drinks: a small pill along the bottom of the day, clear of the date */
+  .day .drink-pill { margin-top: auto; margin-bottom: 2px; font-family: var(--round); font-weight: 800; line-height: 1;
+    font-size: clamp(8.5px, 2.4cqw, 12px); padding: 2px 5px; border-radius: 999px; white-space: nowrap;
+    background: rgba(255,181,71,.18); color: #ffc46b; }
+  .day.active-day .drink-pill { background: rgba(13,27,36,.18); color: #0d1b24; }
 
   /* Calendar header: month on the left, small arrows on the right */
   .cal-head { gap: 2px; margin: 2px 0 10px; }
@@ -825,10 +827,10 @@
     <div class="key">
       <div><span class="k-big">👟</span>Run</div>
       <div><span class="k-big">🏋️</span>Gym</div>
-      <div><span>🍺</span>Drinks (number below)</div>
+      <div><span>🍺</span>Drinks that day (pill at the bottom)</div>
       <div><span style="display:inline-block;width:14px;height:14px;border-radius:4px;background:#33ccff"></span>Run or gym day</div>
     </div>
-    <p>Run and gym show under the date, with your km. Drinks sit in the top-left corner of each day, with how many you had.</p>
+    <p>Run and gym show under the date, with your km. Drinks show as a small 🍺 pill at the bottom of the day, with how many you had.</p>
     <p><b>Dot</b> beside each week = your week score, from red (1) to green (10). Tap a dot to see how it was worked out. A ringed dot means the week is still in progress.</p>
     <div class="key-scale" id="keyScale"></div>
 
@@ -846,7 +848,7 @@ function pageScrollTo(y, smooth) {
   if (sc) sc.scrollTo({ top: y, behavior: smooth ? 'smooth' : 'auto' });
 }
 // Bump this with every update so you can check which version your phone has loaded (⚙︎ menu)
-const APP_VERSION = '1 Dec 2026, 8:25 pm';
+const APP_VERSION = '1 Dec 2026, 8:35 pm';
 /* ---------- Storage ---------- */
 const KEY_DATA = 'habit-tracker:entries';
 const KEY_DIRTY = 'habit-tracker:dirty';
@@ -1103,7 +1105,7 @@ function emojisFor(e) {
   const wrap = l => l.map(x => `<span>${x}</span>`).join('');
   return `<span class="emo-top">${wrap(top)}</span>`
     + (e.run && e.km > 0 ? `<span class="km-tag">${fmt(e.km)} km</span>` : '')
-    + (calShow.drinks && e.drinks > 0 ? `<span class="corner tl beer">🍺<b>${fmt(e.drinks)}</b></span>` : '');
+    + (calShow.drinks && e.drinks > 0 ? `<span class="drink-pill">🍺 ${fmt(e.drinks)}</span>` : '');
 }
 
 // Calendar display settings (⚙︎ menu), saved on this phone

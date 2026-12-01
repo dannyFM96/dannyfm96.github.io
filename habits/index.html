@@ -568,6 +568,10 @@
   #submittedBar .sb-locked { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 4px 12px; }
   .sb-locked .sb-text { min-width: 0; }
   .sb-sum { display: block; font-size: 14px; font-weight: 600; color: var(--text); }
+  .sb-tracks { display: flex; flex-wrap: wrap; gap: 5px; margin: 6px 0 4px; }
+  .sb-tracks span { font-family: var(--round); font-size: 12.5px; font-weight: 800; padding: 3px 8px; border-radius: 999px;
+    background: color-mix(in srgb, var(--tier) 16%, var(--card)); border: 1px solid color-mix(in srgb, var(--tier) 45%, transparent); color: var(--tier); }
+  .sb-tracks span.zero { --tier: #8d92a3; }
   .sb-xp { font-family: var(--round); font-size: 20px; font-weight: 900; color: var(--green); white-space: nowrap; }
   .sb-xp.zero { color: var(--muted); }
 
@@ -729,7 +733,7 @@
       <div class="sb-locked" id="sbLocked">
         <b class="sb-title">✅ Submitted</b>
         <div class="sb-xp" id="sbXP">+0 XP</div>
-        <div class="sb-text"><span class="sb-sum" id="sbSummary"></span><small id="sbTime"></small></div>
+        <div class="sb-text"><span class="sb-sum" id="sbSummary"></span><span class="sb-tracks" id="sbTracks"></span><small id="sbTime"></small></div>
         <button class="btn" id="sbEdit">Edit</button>
       </div>
     </div>
@@ -858,7 +862,7 @@ function pageScrollTo(y, smooth) {
   if (sc) sc.scrollTo({ top: y, behavior: smooth ? 'smooth' : 'auto' });
 }
 // Bump this with every update so you can check which version your phone has loaded (⚙︎ menu)
-const APP_VERSION = '1 Dec 2026, 9:25 pm';
+const APP_VERSION = '1 Dec 2026, 9:38 pm';
 /* ---------- Storage ---------- */
 const KEY_DATA = 'habit-tracker:entries';
 const KEY_DIRTY = 'habit-tracker:dirty';
@@ -939,17 +943,18 @@ function setDraft(patch, ds = viewDate) {
 function startEdit(ds = viewDate) {
   if (!drafts[ds]) { drafts[ds] = Object.fromEntries(FORM_FIELDS.map(f => [f, getEntry(ds)[f] ?? (f === 'dinner' ? '' : 0)])); saveDrafts(); }
 }
-// XP a day adds (to Health, Gym and Running together); weekly bonuses aren't included
-function dayXP(ds) {
-  if (typeof LEVEL_RULES === 'undefined') return 0;
+// XP a day adds to each of Health, Gym and Running; weekly bonuses aren't included
+function dayXPByTrack(ds) {
+  if (typeof LEVEL_RULES === 'undefined') return {};
   const d = parseYmd(ds), monday = mondayOf(d), e = getEntry(ds);
   const all = weekStats(monday, null, todayStr());
   const without = { ...all,
     sessions: all.sessions - (e.run ? 1 : 0) - (e.gym ? 1 : 0),
     gym: all.gym - (e.gym ? 1 : 0),
     km: all.km - (e.run ? Number(e.km) || 0 : 0) };
-  return Object.values(LEVEL_RULES).reduce((t, R) => t + R.weekXP(all) - R.weekXP(without), 0);
+  return Object.fromEntries(Object.entries(LEVEL_RULES).map(([k, R]) => [k, R.weekXP(all) - R.weekXP(without)]));
 }
+const dayXP = ds => Object.values(dayXPByTrack(ds)).reduce((a, b) => a + b, 0);
 function renderSubmitBar() {
   const locked = isLocked(), submitted = isSubmitted(viewDate);
   $('tab-today').classList.toggle('locked', locked);
@@ -961,9 +966,14 @@ function renderSubmitBar() {
     const e = getEntry(viewDate), bits = [];
     if (e.run) bits.push(`👟 ${e.km ? fmt(e.km) + ' km' : 'Run'}`);
     if (e.gym) bits.push('🏋️ Gym');
-    if (calShow.drinks) bits.push(`🍺 ${fmt(e.drinks || 0)}`);
+    if (calShow.drinks && e.drinks > 0) bits.push(`🍺 ${fmt(e.drinks)}`);   // nothing shown if no drinks
     if (!e.run && !e.gym) bits.unshift('Rest day');
     $('sbSummary').textContent = bits.join('  ·  ');
+    const byTrack = dayXPByTrack(viewDate), lvls = computeLevels();
+    $('sbTracks').innerHTML = Object.keys(LEVEL_RULES).map(k => {
+      const v = Math.round(byTrack[k] || 0);
+      return `<span class="${v ? '' : 'zero'}" style="--tier:${levelColour(lvls[k].level)}">${LEVEL_RULES[k].icon} ${v >= 0 ? '+' : '−'}${Math.abs(v)}</span>`;
+    }).join('');
     const xp = Math.round(dayXP(viewDate));
     $('sbXP').textContent = `${xp >= 0 ? '+' : '−'}${Math.abs(xp)} XP`;
     $('sbXP').classList.toggle('zero', xp === 0);
@@ -1528,6 +1538,7 @@ function renderPlayer(announce = true) {
   if (!announce) { renderProfile(); return; }
 
   // XP you just earned (or lost) by logging
+  let floatsShown = false;
   if (xpSnap && userEdited) {
     let i = 0, anyUp = false, anyDown = false;
     for (const key of Object.keys(LEVEL_RULES)) {
@@ -1535,6 +1546,7 @@ function renderPlayer(announce = true) {
       if (Math.abs(d) >= 1) { showXPGain(key, d, i++); if (d > 0) anyUp = true; else anyDown = true; }
     }
     if (anyUp) sfx.xp(true); else if (anyDown) sfx.xp(false);
+    floatsShown = i > 0;
   }
   xpSnap = Object.fromEntries(Object.keys(LEVEL_RULES).map(k => [k, L[k].xp]));
   userEdited = false;
@@ -1545,7 +1557,10 @@ function renderPlayer(announce = true) {
     const downs = [];
     for (const key of Object.keys(LEVEL_RULES)) {
       const before = seen[key] || 1, now = L[key].level, R = LEVEL_RULES[key];
-      if (now > before) celebrate({ key, from: before, to: now, L: L[key] });
+      if (now > before) {
+        const item = { key, from: before, to: now, L: L[key] };
+        if (floatsShown) setTimeout(() => celebrate(item), 1400); else celebrate(item);
+      }
       if (now < before) downs.push(`${R.icon} ${R.name} dropped to Lv ${now}`);
     }
     if (downs.length) toast(downs.join('\n'));

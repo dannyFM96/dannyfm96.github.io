@@ -585,6 +585,18 @@
     background: rgba(255,181,71,.18); color: #ffc46b; }
   .day.active-day .drink-pill { background: rgba(13,27,36,.18); color: #0d1b24; }
 
+  /* XP: what each day earned (top-right) and each finished week's bonus or penalty (under the dot) */
+  .day .xp-tag { font-family: var(--round); font-weight: 800; line-height: 1; margin-bottom: 1px;
+    font-size: clamp(8px, 2.2cqw, 11.5px); color: var(--green); }
+  .day .drink-pill + .xp-tag { margin-top: 0; }
+  .day .xp-tag:not(.drink-pill + .xp-tag) { margin-top: auto; }
+  .day.active-day .xp-tag { color: #0b4a2a; }
+  .cal { grid-template-columns: repeat(7, 1fr) 30px; }
+  .week-dot { flex-direction: column; justify-content: center; align-items: flex-end; gap: 3px; }
+  .wk-xp { font-family: var(--round); font-weight: 800; font-size: clamp(8px, 2.1cqw, 11px); line-height: 1; white-space: nowrap; }
+  .wk-xp.up { color: var(--green); }
+  .wk-xp.down { color: #ff6b6b; }
+
   /* Calendar header: month on the left, small arrows on the right */
   .cal-head { gap: 2px; margin: 2px 0 10px; }
   .cal-head .month-title { flex: 1; text-align: left; font-size: 23px; padding-left: 2px; }
@@ -835,6 +847,7 @@
     <h2 style="margin-top:24px">Calendar</h2>
     <div class="set-list">
       <div class="set-row"><span>🍺 Show drinks</span><button class="check" id="showDrinks" aria-label="Show drinks on the calendar">✓</button></div>
+      <div class="set-row"><span>✨ Show XP on calendar</span><button class="check" id="showXP" aria-label="Show XP on the calendar">✓</button></div>
     </div>
 
     <h2 style="margin-top:24px">Calendar key</h2>
@@ -862,7 +875,7 @@ function pageScrollTo(y, smooth) {
   if (sc) sc.scrollTo({ top: y, behavior: smooth ? 'smooth' : 'auto' });
 }
 // Bump this with every update so you can check which version your phone has loaded (⚙︎ menu)
-const APP_VERSION = '1 Dec 2026, 9:38 pm';
+const APP_VERSION = '1 Dec 2026, 9:55 pm';
 /* ---------- Storage ---------- */
 const KEY_DATA = 'habit-tracker:entries';
 const KEY_DIRTY = 'habit-tracker:dirty';
@@ -972,7 +985,7 @@ function renderSubmitBar() {
     const byTrack = dayXPByTrack(viewDate), lvls = computeLevels();
     $('sbTracks').innerHTML = Object.keys(LEVEL_RULES).map(k => {
       const v = Math.round(byTrack[k] || 0);
-      return `<span class="${v ? '' : 'zero'}" style="--tier:${levelColour(lvls[k].level)}">${LEVEL_RULES[k].icon} ${v >= 0 ? '+' : '−'}${Math.abs(v)}</span>`;
+      return `<span class="${v ? '' : 'zero'}" style="--tier:${levelColour(lvls[k].level)}">${LEVEL_RULES[k].icon} ${v >= 0 ? '+' : '−'}${Math.abs(v)} XP</span>`;
     }).join('');
     const xp = Math.round(dayXP(viewDate));
     $('sbXP').textContent = `${xp >= 0 ? '+' : '−'}${Math.abs(xp)} XP`;
@@ -1149,12 +1162,13 @@ function emojisFor(e) {
 }
 
 // Calendar display settings (⚙︎ menu), saved on this phone
-let calShow = { drinks: true, ...readJSON('habit-tracker:calendar-show', {}) };
+let calShow = { drinks: true, xp: true, ...readJSON('habit-tracker:calendar-show', {}) };
 function renderCalSettings() {
   $('showDrinks').classList.toggle('on', calShow.drinks);
+  $('showXP').classList.toggle('on', calShow.xp);
 }
-['showDrinks'].forEach(id => $(id).addEventListener('click', () => {
-  const key = 'drinks';
+['showDrinks', 'showXP'].forEach(id => $(id).addEventListener('click', () => {
+  const key = id === 'showXP' ? 'xp' : 'drinks';
   calShow[key] = !calShow[key];
   writeJSON('habit-tracker:calendar-show', calShow);
   renderCalSettings();
@@ -1179,6 +1193,10 @@ function renderCalendar() {
   }
   const daysIn = new Date(y, m + 1, 0).getDate();
   const t = todayStr();
+  // Weekly bonus/penalty per finished week (all three levels added together)
+  const weekBonus = {};
+  if (calShow.xp) for (const L of Object.values(computeLevels()))
+    for (const h of L.history) if (h.weekly) { const k = ymd(h.monday); weekBonus[k] = (weekBonus[k] || 0) + h.weekly.xp; }
   let col = offset;
   for (let day = 1; day <= daysIn; day++) {
     const ds = ymd(new Date(y, m, day));
@@ -1186,7 +1204,9 @@ function renderCalendar() {
     const btn = document.createElement('button');
     // Blue when you ran or went to the gym that day
     btn.className = 'day' + (ds === t ? ' today' : '') + (ds > t ? ' future' : '') + (e.run || e.gym ? ' active-day' : '');
-    btn.innerHTML = `<span class="num">${day}</span>${emojisFor(e)}`;
+    const dxp = calShow.xp && ds <= t ? Math.round(dayXP(ds)) : 0;
+    btn.innerHTML = `<span class="num">${day}</span>${emojisFor(e)}`
+      + (dxp ? `<span class="xp-tag">+${dxp}</span>` : '');
     if (ds < t) btn.addEventListener('click', () => showDay(ds));
     else if (ds === t) btn.addEventListener('click', () => { viewDate = t; showTab('today'); });
     else btn.disabled = true;
@@ -1203,6 +1223,8 @@ function renderCalendar() {
       dot.className = 'week-dot' + (ws && ws.inProgress ? ' live' : '');
       dot.setAttribute('aria-label', ws ? `Week score ${ws.score} out of 10` : 'No week score');
       dot.innerHTML = ws ? `<span style="background:${ratingColour(ws.score)};color:${ratingColour(ws.score)}"></span>` : '<span></span>';
+      const wb = weekBonus[ymd(monday)];
+      if (wb) dot.innerHTML += `<small class="wk-xp ${wb > 0 ? 'up' : 'down'}">${wb > 0 ? '+' : '−'}${Math.abs(wb)}</small>`;
       if (ws) dot.addEventListener('click', () => showWeek(monday));
       cal.appendChild(dot);
       col = 0;

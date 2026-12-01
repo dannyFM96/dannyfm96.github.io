@@ -883,7 +883,7 @@ function pageScrollTo(y, smooth) {
   if (sc) sc.scrollTo({ top: y, behavior: smooth ? 'smooth' : 'auto' });
 }
 // Bump this with every update so you can check which version your phone has loaded (⚙︎ menu)
-const APP_VERSION = '2 Dec 2026, 9:15 am';
+const APP_VERSION = '2 Dec 2026, 9:20 am';
 /* ---------- Storage ---------- */
 const KEY_DATA = 'habit-tracker:entries';
 const KEY_DIRTY = 'habit-tracker:dirty';
@@ -1082,11 +1082,11 @@ function goTab(name, from = 0) {
     tabAnimating = false;
   })();
 }
-// Swipe left/right anywhere on the page to change tab (on the calendar grid a swipe still changes month)
+// Swipe left/right anywhere on the page to change tab (month is changed with the arrows)
 (() => {
   const scroller = document.getElementById('scroller'), main = document.querySelector('main');
   let sx = 0, sy = 0, st = 0, mode = null;
-  const skip = el => el.closest('#cal, input, textarea, select, .lvlup, #lvlUp, .overlay, [data-noswipe]');
+  const skip = el => el.closest('input, textarea, select, .lvlup, #lvlUp, .overlay, [data-noswipe]');
   scroller.addEventListener('touchstart', e => {
     mode = null;
     if (tabAnimating || e.touches.length > 1 || skip(e.target) || !e.target.closest('main')) { mode = 'off'; return; }
@@ -1855,18 +1855,6 @@ document.querySelectorAll('#sumToggle button').forEach(b => b.addEventListener('
 }));
 $('prevMonth').addEventListener('click', () => { calMonth = new Date(calMonth.getFullYear(), calMonth.getMonth() - 1, 1); renderCalendar(); });
 $('nextMonth').addEventListener('click', () => { calMonth = new Date(calMonth.getFullYear(), calMonth.getMonth() + 1, 1); renderCalendar(); });
-// Swipe the calendar left/right to change month
-(() => {
-  let sx = 0, sy = 0, tracking = false;
-  $('cal').addEventListener('touchstart', e => { const t = e.touches[0]; sx = t.clientX; sy = t.clientY; tracking = true; }, { passive: true });
-  $('cal').addEventListener('touchend', e => {
-    if (!tracking) return; tracking = false;
-    const t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy;
-    if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
-    const btn = dx < 0 ? $('nextMonth') : $('prevMonth');
-    if (!btn.disabled) btn.click();
-  }, { passive: true });
-})();
 
 /* ---------- Week score ----------
    Each part scores 0 (worst) → 1 (perfect). Weighted total × 10 = week score.

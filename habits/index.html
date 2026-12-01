@@ -563,8 +563,13 @@
   .sb-submit { font-size: 18px; padding: 16px; box-shadow: 0 6px 20px color-mix(in srgb, var(--green) 35%, transparent); }
   .sb-open .btn[hidden], .sb-locked[hidden], .sb-open[hidden] { display: none; }
   .sb-open:has(#sbCancel[hidden]) { grid-template-columns: 1fr; }
-  #tab-today.locked .card:not(#weekCard) { opacity: .72; }
-  #tab-today.locked .card:not(#weekCard) button, #tab-today.locked .card:not(#weekCard) input { pointer-events: none; }
+  #tab-today.locked .card:not(#weekCard), #tab-today.locked #submitBar { display: none; }
+  #submittedBar { margin-top: 0; }
+  #submittedBar .sb-locked { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 4px 12px; }
+  .sb-locked .sb-text { min-width: 0; }
+  .sb-sum { display: block; font-size: 14px; font-weight: 600; color: var(--text); }
+  .sb-xp { font-family: var(--round); font-size: 20px; font-weight: 900; color: var(--green); white-space: nowrap; }
+  .sb-xp.zero { color: var(--muted); }
 
   /* Exercise days */
   .day.active-day { background: #33ccff !important; border-color: transparent !important; }
@@ -706,10 +711,6 @@
     </div>
 
     <div class="submit-bar" id="submitBar">
-      <div class="sb-locked" id="sbLocked">
-        <div><b>✅ Submitted</b><small id="sbTime"></small></div>
-        <button class="btn" id="sbEdit">Edit</button>
-      </div>
       <div class="sb-open" id="sbOpen">
         <button class="btn primary sb-submit" id="sbSubmit">Submit day</button>
         <button class="btn" id="sbCancel">Cancel</button>
@@ -722,6 +723,15 @@
         <h2 id="wpTitle">This week</h2>
       </div>
       <div class="wp-grid" id="wpBody"></div>
+    </div>
+
+    <div class="submit-bar" id="submittedBar">
+      <div class="sb-locked" id="sbLocked">
+        <b class="sb-title">✅ Submitted</b>
+        <div class="sb-xp" id="sbXP">+0 XP</div>
+        <div class="sb-text"><span class="sb-sum" id="sbSummary"></span><small id="sbTime"></small></div>
+        <button class="btn" id="sbEdit">Edit</button>
+      </div>
     </div>
 
     <div class="saved-note" id="savedNote"></div>
@@ -848,7 +858,7 @@ function pageScrollTo(y, smooth) {
   if (sc) sc.scrollTo({ top: y, behavior: smooth ? 'smooth' : 'auto' });
 }
 // Bump this with every update so you can check which version your phone has loaded (⚙︎ menu)
-const APP_VERSION = '1 Dec 2026, 8:35 pm';
+const APP_VERSION = '1 Dec 2026, 9:25 pm';
 /* ---------- Storage ---------- */
 const KEY_DATA = 'habit-tracker:entries';
 const KEY_DIRTY = 'habit-tracker:dirty';
@@ -929,14 +939,34 @@ function setDraft(patch, ds = viewDate) {
 function startEdit(ds = viewDate) {
   if (!drafts[ds]) { drafts[ds] = Object.fromEntries(FORM_FIELDS.map(f => [f, getEntry(ds)[f] ?? (f === 'dinner' ? '' : 0)])); saveDrafts(); }
 }
+// XP a day adds (to Health, Gym and Running together); weekly bonuses aren't included
+function dayXP(ds) {
+  if (typeof LEVEL_RULES === 'undefined') return 0;
+  const d = parseYmd(ds), monday = mondayOf(d), e = getEntry(ds);
+  const all = weekStats(monday, null, todayStr());
+  const without = { ...all,
+    sessions: all.sessions - (e.run ? 1 : 0) - (e.gym ? 1 : 0),
+    gym: all.gym - (e.gym ? 1 : 0),
+    km: all.km - (e.run ? Number(e.km) || 0 : 0) };
+  return Object.values(LEVEL_RULES).reduce((t, R) => t + R.weekXP(all) - R.weekXP(without), 0);
+}
 function renderSubmitBar() {
   const locked = isLocked(), submitted = isSubmitted(viewDate);
   $('tab-today').classList.toggle('locked', locked);
-  $('sbLocked').hidden = !locked;
+  $('submittedBar').hidden = !locked;
   $('sbOpen').hidden = locked;
   if (locked) {
     const at = new Date(entries[viewDate].updated);
     $('sbTime').textContent = `Locked in at ${at.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}${at.toDateString() !== parseYmd(viewDate).toDateString() ? ' on ' + at.toLocaleDateString(undefined, { weekday: 'short' }) : ''}`;
+    const e = getEntry(viewDate), bits = [];
+    if (e.run) bits.push(`👟 ${e.km ? fmt(e.km) + ' km' : 'Run'}`);
+    if (e.gym) bits.push('🏋️ Gym');
+    if (calShow.drinks) bits.push(`🍺 ${fmt(e.drinks || 0)}`);
+    if (!e.run && !e.gym) bits.unshift('Rest day');
+    $('sbSummary').textContent = bits.join('  ·  ');
+    const xp = Math.round(dayXP(viewDate));
+    $('sbXP').textContent = `${xp >= 0 ? '+' : '−'}${Math.abs(xp)} XP`;
+    $('sbXP').classList.toggle('zero', xp === 0);
   } else {
     $('sbSubmit').textContent = submitted ? 'Submit changes' : (viewDate === todayStr() ? 'Submit today' : 'Submit day');
     $('sbCancel').hidden = !submitted;

@@ -592,6 +592,13 @@
   .sum-item .v .se { font-size: 14px; margin-right: 4px; }
   .sum-item .k { color: var(--muted); font-size: 11.5px; margin-top: 1px; white-space: nowrap; }
 
+  /* Only the page content scrolls; the tab bar sits outside it so it can't drift
+     (iOS can mis-place fixed bars after the screen size changes, e.g. folding the Duo) */
+  html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
+  body { min-height: 0; }
+  #scroller { position: fixed; inset: 0; overflow-y: auto; overflow-x: hidden;
+    -webkit-overflow-scrolling: touch; overscroll-behavior-y: contain; }
+
   /* Past day overview */
   .day-head { display: flex; align-items: center; gap: 14px; margin: 4px 0 16px; }
   .day-head .big { width: 60px; height: 60px; border-radius: 16px; flex: none; display: flex; align-items: center; justify-content: center;
@@ -624,6 +631,7 @@
 </style>
 </head>
 <body>
+<div id="scroller">
 
 <header>
   <h1 id="pageTitle">Habit Tracker</h1>
@@ -748,6 +756,7 @@
     <div id="statsBody"></div>
   </section>
 </main>
+</div><!-- /scroller -->
 
 <nav>
   <button data-tab="today" class="active"><svg class="i" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.7 2.7L16.2 9.5"/></svg>Today</button>
@@ -831,8 +840,13 @@
 </div>
 
 <script>
+// The page scrolls inside #scroller (see CSS), not the window
+function pageScrollTo(y, smooth) {
+  const sc = document.getElementById('scroller');
+  if (sc) sc.scrollTo({ top: y, behavior: smooth ? 'smooth' : 'auto' });
+}
 // Bump this with every update so you can check which version your phone has loaded (⚙︎ menu)
-const APP_VERSION = '1 Dec 2026, 8:05 pm';
+const APP_VERSION = '1 Dec 2026, 8:20 pm';
 /* ---------- Storage ---------- */
 const KEY_DATA = 'habit-tracker:entries';
 const KEY_DIRTY = 'habit-tracker:dirty';
@@ -933,7 +947,7 @@ function submitDay() {
   setEntry(ds, d);                         // saves, syncs and updates levels
   clearTimeout(announceTimer);             // celebrate now rather than after the usual pause
   renderToday();
-  window.scrollTo({ top: 0, behavior: reduceMotion() ? 'auto' : 'smooth' });
+  pageScrollTo(0, !reduceMotion());
   if (navigator.vibrate) navigator.vibrate(20);
   setTimeout(() => renderPlayer(true), 450);
 }
@@ -972,7 +986,7 @@ function showTab(name, keepScroll) {
   });
   document.querySelector('nav button[data-tab=today]').lastChild.textContent = split ? 'Today & Calendar' : 'Today';
   renderCurrent();
-  if (!keepScroll) window.scrollTo(0, 0);
+  if (!keepScroll) pageScrollTo(0);
 }
 function renderCurrent() {
   if (typeof renderPlayer === 'function') renderPlayer();
@@ -1155,7 +1169,7 @@ function renderCalendar() {
   renderSummary();
 }
 
-$('jumpToday').addEventListener('click', () => { viewDate = todayStr(); renderToday(); window.scrollTo(0, 0); });
+$('jumpToday').addEventListener('click', () => { viewDate = todayStr(); renderToday(); pageScrollTo(0); });
 
 /* ---------- Levels (XP) ----------
    You earn XP for every workout. Early levels are cheap (Lv 1→2 costs 50 XP, +5 per level),

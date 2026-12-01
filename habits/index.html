@@ -586,16 +586,21 @@
   .day.active-day .drink-pill { background: rgba(13,27,36,.18); color: #0d1b24; }
 
   /* XP: what each day earned (top-right) and each finished week's bonus or penalty (under the dot) */
-  .day .xp-tag { font-family: var(--round); font-weight: 800; line-height: 1; margin-bottom: 1px;
-    font-size: clamp(8px, 2.2cqw, 11.5px); color: var(--green); }
-  .day .drink-pill + .xp-tag { margin-top: 0; }
-  .day .xp-tag:not(.drink-pill + .xp-tag) { margin-top: auto; }
-  .day.active-day .xp-tag { color: #0b4a2a; }
-  .cal { grid-template-columns: repeat(7, 1fr) 30px; }
+  .day .emo-top { font-size: clamp(11px, 3cqw, 17px); align-items: center; gap: .12em; white-space: nowrap; }
+  .day .emo-top .emo { line-height: 1; }
+  .day .xp-tag { font-family: var(--round); font-weight: 900; line-height: 1; font-size: .7em; letter-spacing: -.02em;
+    color: #ffd43b; background: rgba(13,27,36,.72); padding: .2em .32em .18em; border-radius: 999px; }
+  .day .xp-tag small { font-size: .72em; font-weight: 800; margin-left: .08em; }
+  .cal { grid-template-columns: repeat(7, minmax(0, 1fr)) 30px; }
+  .cal .day { min-width: 0; overflow: hidden; }
+  .day .emo-top { justify-content: center; }
   .week-dot { flex-direction: column; justify-content: center; align-items: flex-end; gap: 3px; }
   .wk-xp { font-family: var(--round); font-weight: 800; font-size: clamp(8px, 2.1cqw, 11px); line-height: 1; white-space: nowrap; }
   .wk-xp.up { color: var(--green); }
   .wk-xp.down { color: #ff6b6b; }
+
+  /* Sliding between tabs */
+  main.sliding { will-change: transform; }
 
   /* Calendar header: month on the left, small arrows on the right */
   .cal-head { gap: 2px; margin: 2px 0 10px; }
@@ -875,7 +880,7 @@ function pageScrollTo(y, smooth) {
   if (sc) sc.scrollTo({ top: y, behavior: smooth ? 'smooth' : 'auto' });
 }
 // Bump this with every update so you can check which version your phone has loaded (⚙︎ menu)
-const APP_VERSION = '1 Dec 2026, 9:55 pm';
+const APP_VERSION = '2 Dec 2026, 8:40 am';
 /* ---------- Storage ---------- */
 const KEY_DATA = 'habit-tracker:entries';
 const KEY_DIRTY = 'habit-tracker:dirty';
@@ -1020,7 +1025,7 @@ function firstEntryDate() {
 /* ---------- Tabs ---------- */
 const titles = { today: 'Today', calendar: 'Calendar', stats: 'Stats' };
 let currentTab = 'today';
-document.querySelectorAll('nav button').forEach(b => b.addEventListener('click', () => showTab(b.dataset.tab)));
+document.querySelectorAll('nav button').forEach(b => b.addEventListener('click', () => goTab(b.dataset.tab)));
 // Wide screen = Today and Calendar shown together
 // Side-by-side view is switched off: Calendar always keeps its own tab.
 // (Set SPLIT_VIEW to true to show Today and Calendar together on wide screens.)
@@ -1043,6 +1048,74 @@ function showTab(name, keepScroll) {
   renderCurrent();
   if (!keepScroll) pageScrollTo(0);
 }
+// Tabs in left-to-right order (Calendar sits with Today on wide screens)
+const tabOrder = () => isSplit() ? ['today', 'stats'] : ['today', 'calendar', 'stats'];
+let tabAnimating = false;
+// Change tab with a sideways slide; `from` is where the page already is when dragged by a finger
+function goTab(name, from = 0) {
+  if (isSplit() && name === 'calendar') name = 'today';
+  const main = document.querySelector('main'), order = tabOrder();
+  const dir = Math.sign(order.indexOf(name) - order.indexOf(currentTab));
+  if (!dir || tabAnimating || reduceMotion()) { main.style.transform = ''; if (name !== currentTab) showTab(name); return; }
+  tabAnimating = true;
+  const w = main.clientWidth || window.innerWidth;
+  const slide = (x, ms, ease) => new Promise(res => {
+    main.style.transition = ms ? `transform ${ms}ms ${ease}` : 'none';
+    main.style.transform = `translateX(${x}px)`;
+    if (!ms) return res();
+    const done = () => { main.removeEventListener('transitionend', done); res(); };
+    main.addEventListener('transitionend', done); setTimeout(done, ms + 60);
+  });
+  main.classList.add('sliding');
+  (async () => {
+    const outMs = Math.max(90, 170 * (1 - Math.abs(from) / w));
+    await slide(-dir * w, outMs, 'cubic-bezier(.4,0,1,1)');
+    showTab(name);
+    await slide(dir * w * 0.35, 0);
+    main.offsetWidth;   // apply before animating in
+    await slide(0, 240, 'cubic-bezier(0,0,.2,1)');
+    main.style.transition = main.style.transform = '';
+    main.classList.remove('sliding');
+    tabAnimating = false;
+  })();
+}
+// Swipe left/right anywhere on the page to change tab (on the calendar grid a swipe still changes month)
+(() => {
+  const scroller = document.getElementById('scroller'), main = document.querySelector('main');
+  let sx = 0, sy = 0, st = 0, mode = null;
+  const skip = el => el.closest('#cal, input, textarea, select, .lvlup, #lvlUp, .overlay, [data-noswipe]');
+  scroller.addEventListener('touchstart', e => {
+    mode = null;
+    if (tabAnimating || e.touches.length > 1 || skip(e.target) || !e.target.closest('main')) { mode = 'off'; return; }
+    sx = e.touches[0].clientX; sy = e.touches[0].clientY; st = Date.now();
+  }, { passive: true });
+  scroller.addEventListener('touchmove', e => {
+    if (mode === 'off' || mode === 'v') return;
+    const dx = e.touches[0].clientX - sx, dy = e.touches[0].clientY - sy;
+    if (!mode) {
+      if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
+      mode = Math.abs(dx) > Math.abs(dy) * 1.3 ? 'h' : 'v';
+      if (mode === 'v') return;
+      main.classList.add('sliding'); main.style.transition = 'none';
+    }
+    e.preventDefault();
+    const order = tabOrder(), i = order.indexOf(currentTab);
+    const edge = (dx > 0 && i === 0) || (dx < 0 && i === order.length - 1);
+    main.style.transform = `translateX(${edge ? dx / 4 : dx}px)`;   // resists at the first/last tab
+  }, { passive: false });
+  scroller.addEventListener('touchend', e => {
+    if (mode !== 'h') { mode = null; return; }
+    mode = null;
+    const dx = e.changedTouches[0].clientX - sx, v = Math.abs(dx) / Math.max(1, Date.now() - st);
+    const order = tabOrder(), next = order[order.indexOf(currentTab) + (dx < 0 ? 1 : -1)];
+    if (next && (Math.abs(dx) > main.clientWidth * 0.28 || (v > 0.45 && Math.abs(dx) > 40))) goTab(next, dx);
+    else {
+      main.style.transition = 'transform 220ms cubic-bezier(0,0,.2,1)'; main.style.transform = '';
+      setTimeout(() => { main.style.transition = ''; main.classList.remove('sliding'); }, 240);
+    }
+  });
+  scroller.addEventListener('touchcancel', () => { mode = null; main.style.transition = main.style.transform = ''; main.classList.remove('sliding'); });
+})();
 function renderCurrent() {
   if (typeof renderPlayer === 'function') renderPlayer();
   if (currentTab === 'today') { renderToday(); if (isSplit()) renderCalendar(); }
@@ -1151,12 +1224,13 @@ function flashSaved() {
 let calMonth = (() => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1); })();
 
 // Run & gym under the date; tiny drink (top-left) and meal (top-right) in the corners
-function emojisFor(e) {
+function emojisFor(e, xp) {
   const top = [];
   if (e.run) top.push('👟');
   if (e.gym) top.push('🏋️');
-  const wrap = l => l.map(x => `<span>${x}</span>`).join('');
-  return `<span class="emo-top">${wrap(top)}</span>`
+  const wrap = l => l.map(x => `<span class="emo">${x}</span>`).join('');
+  // Icons, then the day's XP beside them (shrunk to fit if the row is too wide)
+  return `<span class="emo-top">${wrap(top)}${xp ? `<span class="xp-tag">+${xp}<small>XP</small></span>` : ''}</span>`
     + (e.run && e.km > 0 ? `<span class="km-tag">${fmt(e.km)} km</span>` : '')
     + (calShow.drinks && e.drinks > 0 ? `<span class="drink-pill">🍺 ${fmt(e.drinks)}</span>` : '');
 }
@@ -1205,8 +1279,7 @@ function renderCalendar() {
     // Blue when you ran or went to the gym that day
     btn.className = 'day' + (ds === t ? ' today' : '') + (ds > t ? ' future' : '') + (e.run || e.gym ? ' active-day' : '');
     const dxp = calShow.xp && ds <= t ? Math.round(dayXP(ds)) : 0;
-    btn.innerHTML = `<span class="num">${day}</span>${emojisFor(e)}`
-      + (dxp ? `<span class="xp-tag">+${dxp}</span>` : '');
+    btn.innerHTML = `<span class="num">${day}</span>${emojisFor(e, dxp)}`;
     if (ds < t) btn.addEventListener('click', () => showDay(ds));
     else if (ds === t) btn.addEventListener('click', () => { viewDate = t; showTab('today'); });
     else btn.disabled = true;
@@ -1230,8 +1303,19 @@ function renderCalendar() {
       col = 0;
     }
   }
+  fitDayRows();
   renderSummary();
 }
+// Shrink a day's icon + XP row when it's wider than the day (e.g. run + gym + XP)
+function fitDayRows() {
+  document.querySelectorAll('#cal .emo-top').forEach(r => {
+    r.style.fontSize = '';
+    r.style.width = 'max-content'; const need = r.offsetWidth; r.style.width = '';
+    const avail = r.parentElement.clientWidth - 4;
+    if (need > avail && avail > 0) r.style.fontSize = (parseFloat(getComputedStyle(r).fontSize) * avail / need).toFixed(2) + 'px';
+  });
+}
+window.addEventListener('resize', () => { if (currentTab === 'calendar' || isSplit()) fitDayRows(); });
 
 $('jumpToday').addEventListener('click', () => { viewDate = todayStr(); renderToday(); pageScrollTo(0); });
 

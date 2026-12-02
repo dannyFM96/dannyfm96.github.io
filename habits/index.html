@@ -638,6 +638,7 @@
   .run-map { height: 230px; border-radius: 16px; overflow: hidden; margin: 0 0 6px; background: #20232f; border: 1px solid var(--line); }
   .run-map.loading { display: grid; place-items: center; color: var(--muted); font-size: 13px; }
   .run-meta { color: var(--muted); font-size: 13px; font-weight: 600; text-align: center; margin: 0 0 14px; }
+  .run-map .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(.85) contrast(.9) saturate(.5); }
   .run-map .leaflet-control-attribution { background: rgba(13,27,36,.6); color: #8d92a3; font-size: 9px; }
   .run-map .leaflet-control-attribution a { color: #a5abbd; }
 
@@ -953,7 +954,7 @@ function pageScrollTo(y, smooth) {
   if (sc) sc.scrollTo({ top: y, behavior: smooth ? 'smooth' : 'auto' });
 }
 // Bump this with every update so you can check which version your phone has loaded (⚙︎ menu)
-const APP_VERSION = '2 Dec 2026, 5:08 pm';
+const APP_VERSION = '2 Dec 2026, 5:12 pm';
 /* ---------- Storage ---------- */
 const KEY_DATA = 'habit-tracker:entries';
 const KEY_DIRTY = 'habit-tracker:dirty';
@@ -2071,9 +2072,9 @@ async function showRunRoutes(ds) {
     const pts = decodePolyline(r.line);
     if (pts.length < 2) return;
     const map = L.map(el, { zoomControl: false, attributionControl: true, scrollWheelZoom: false });
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
-      maxZoom: 19, subdomains: 'abcd',
-      attribution: '© OpenStreetMap © CARTO',
+    // OpenStreetMap's own tiles (no key needed), darkened in CSS to suit the app
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19, attribution: '© OpenStreetMap',
     }).addTo(map);
     L.polyline(pts, { color: '#33ccff', weight: 4, opacity: .95, lineJoin: 'round' }).addTo(map);
     L.circleMarker(pts[0], { radius: 6, color: '#0d1b24', weight: 2, fillColor: '#40c057', fillOpacity: 1 }).addTo(map);

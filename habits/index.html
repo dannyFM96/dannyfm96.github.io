@@ -664,8 +664,7 @@
      (iOS can mis-place fixed bars after the screen size changes, e.g. folding the Duo) */
   html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
   body { min-height: 0; }
-  nav { bottom: calc(-1 * var(--vp-gap, 0px)) !important; }
-  #scroller { position: fixed; inset: 0; bottom: calc(-1 * var(--vp-gap, 0px)); overflow-y: auto; overflow-x: hidden;
+  #scroller { position: fixed; inset: 0; overflow-y: auto; overflow-x: hidden;
     -webkit-overflow-scrolling: touch; overscroll-behavior-y: contain; }
 
   /* Past day overview */
@@ -943,7 +942,7 @@ function pageScrollTo(y, smooth) {
   if (sc) sc.scrollTo({ top: y, behavior: smooth ? 'smooth' : 'auto' });
 }
 // Bump this with every update so you can check which version your phone has loaded (⚙︎ menu)
-const APP_VERSION = '2 Dec 2026, 4:40 pm';
+const APP_VERSION = '2 Dec 2026, 4:45 pm';
 /* ---------- Storage ---------- */
 const KEY_DATA = 'habit-tracker:entries';
 const KEY_DIRTY = 'habit-tracker:dirty';
@@ -1701,15 +1700,21 @@ function showXPGain(key, delta, i) {
 
 /* ---------- Keep the page pinned after iOS sheets (share sheet, etc.) ----------
    The share sheet can leave the window nudged, which drags the tab bar up from the bottom. */
-// After switching apps, iOS sometimes hands a Home Screen app a shorter screen than it really has,
-// leaving a gap under the tab bar. Remember the full height for each screen width and stretch back to it.
+// After switching apps, iOS sometimes gives a Home Screen app a shorter window than the screen,
+// leaving a strip under the tab bar that the page can't draw into. A fresh load gets the full
+// window back, so if the window comes back short, reload once (drafts are saved, nothing is lost).
 let vpMax = readJSON('habit-tracker:vp-max', {});
 function checkViewport() {
   const w = String(Math.round(window.innerWidth)), h = window.innerHeight;
   const ae = document.activeElement, typing = ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName);
-  if (!typing && h > (vpMax[w] || 0)) { vpMax[w] = h; writeJSON('habit-tracker:vp-max', vpMax); }
-  const gap = typing ? 0 : Math.min(240, Math.max(0, (vpMax[w] || h) - h));
-  document.documentElement.style.setProperty('--vp-gap', gap + 'px');
+  if (typing || document.hidden) return;
+  if (h > (vpMax[w] || 0)) { vpMax[w] = h; writeJSON('habit-tracker:vp-max', vpMax); return; }
+  const short = vpMax[w] - h > 40;
+  const lastReload = Number(sessionStorage.getItem('vp-reload') || 0);
+  if (short && Date.now() - lastReload > 15000) {
+    sessionStorage.setItem('vp-reload', String(Date.now()));
+    location.reload();
+  }
 }
 window.addEventListener('resize', checkViewport);
 window.addEventListener('orientationchange', () => setTimeout(checkViewport, 300));

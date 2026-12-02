@@ -953,7 +953,7 @@ function pageScrollTo(y, smooth) {
   if (sc) sc.scrollTo({ top: y, behavior: smooth ? 'smooth' : 'auto' });
 }
 // Bump this with every update so you can check which version your phone has loaded (⚙︎ menu)
-const APP_VERSION = '2 Dec 2026, 5:30 pm';
+const APP_VERSION = '2 Dec 2026, 5:50 pm';
 /* ---------- Storage ---------- */
 const KEY_DATA = 'habit-tracker:entries';
 const KEY_DIRTY = 'habit-tracker:dirty';
@@ -1773,95 +1773,108 @@ function showRecap(r) {
       <div class="gain${g ? (g < 0 ? ' neg' : '') : ' zero'}">${g >= 0 ? '+' : '−'}${Math.abs(g)} XP</div></div>`;
   }).join('');
   $('recap').hidden = false;
+  prepareRecapImage(r);
 }
 $('rcDone').addEventListener('click', () => { $('recap').hidden = true; });
 $('rcPreviewClose').addEventListener('click', () => { $('rcPreview').hidden = true; });
 
-// Recap image at the iPhone Duo's unfolded screen size (1878 × 2670)
+// Recap image at the iPhone Duo's unfolded screen size, landscape (2670 × 1878)
+const RECAP_W = 2670, RECAP_H = 1878;
+// Map tiles for the share image (Esri dark grey, same as the in-app map). Loaded with CORS so
+// they can go into the picture; if they can't load, the route is drawn on its own.
+const tileURL = (layer, z, x, y) => `https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/${layer}/MapServer/tile/${z}/${y}/${x}`;
+const loadImg = src => new Promise(res => {
+  const im = new Image(); im.crossOrigin = 'anonymous';
+  const t = setTimeout(() => res(null), 5000);
+  im.onload = () => { clearTimeout(t); res(im); }; im.onerror = () => { clearTimeout(t); res(null); };
+  im.src = src;
+});
+// Web Mercator: lat/lon → world pixels at zoom z
+const merc = (lat, lon, z) => {
+  const n = 256 * 2 ** z, s = Math.sin(lat * Math.PI / 180);
+  return [(lon + 180) / 360 * n, (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * n];
+};
+// Draw a run map (tiles + route) into a box given in canvas pixels
+async function drawRouteMap(x, lines, bx, by, bw, bh, radius) {
+  const all = lines.flat();
+  x.save();
+  x.beginPath(); x.roundRect(bx, by, bw, bh, radius); x.clip();
+  x.fillStyle = '#1e2130'; x.fillRect(bx, by, bw, bh);
+  // Largest zoom (in tiles drawn at 2× so labels stay readable) where the route fits with padding
+  const SCALE = 2, padPx = Math.min(bw, bh) * 0.14;
+  let z = 17, pts;
+  for (; z > 3; z--) {
+    pts = all.map(p => merc(p[0], p[1], z));
+    const w = (Math.max(...pts.map(p => p[0])) - Math.min(...pts.map(p => p[0]))) * SCALE;
+    const h = (Math.max(...pts.map(p => p[1])) - Math.min(...pts.map(p => p[1]))) * SCALE;
+    if (w <= bw - 2 * padPx && h <= bh - 2 * padPx) break;
+  }
+  pts = all.map(p => merc(p[0], p[1], z));
+  const cx = (Math.max(...pts.map(p => p[0])) + Math.min(...pts.map(p => p[0]))) / 2;
+  const cy = (Math.max(...pts.map(p => p[1])) + Math.min(...pts.map(p => p[1]))) / 2;
+  const toCanvas = (px, py) => [bx + bw / 2 + (px - cx) * SCALE, by + bh / 2 + (py - cy) * SCALE];
+  // Tiles covering the box
+  const x0 = Math.floor((cx - bw / 2 / SCALE) / 256), x1 = Math.floor((cx + bw / 2 / SCALE) / 256);
+  const y0 = Math.floor((cy - bh / 2 / SCALE) / 256), y1 = Math.floor((cy + bh / 2 / SCALE) / 256);
+  const jobs = [];
+  for (const layer of ['World_Dark_Gray_Base', 'World_Dark_Gray_Reference'])
+    for (let tx = x0; tx <= x1; tx++) for (let ty = y0; ty <= y1; ty++)
+      jobs.push(loadImg(tileURL(layer, Math.min(z, 16), tx, ty)).then(im => ({ im, tx, ty, layer })));
+  // Above zoom 16 the tiles stop getting more detailed: use zoom-16 tiles and stretch them
+  const tiles = await Promise.all(z <= 16 ? jobs : []);
+  if (z > 16) {
+    const f = 2 ** (z - 16), jobs16 = [];
+    const a0 = Math.floor(x0 / f), a1 = Math.floor(x1 / f), b0 = Math.floor(y0 / f), b1 = Math.floor(y1 / f);
+    for (const layer of ['World_Dark_Gray_Base', 'World_Dark_Gray_Reference'])
+      for (let tx = a0; tx <= a1; tx++) for (let ty = b0; ty <= b1; ty++)
+        jobs16.push(loadImg(tileURL(layer, 16, tx, ty)).then(im => ({ im, tx, ty, layer, f })));
+    tiles.push(...await Promise.all(jobs16));
+  }
+  for (const layer of ['World_Dark_Gray_Base', 'World_Dark_Gray_Reference'])
+    for (const t of tiles) {
+      if (t.layer !== layer || !t.im) continue;
+      const f = t.f || 1, [dx, dy] = toCanvas(t.tx * 256 * f, t.ty * 256 * f), size = 256 * f * SCALE;
+      x.drawImage(t.im, dx, dy, size + 0.5, size + 0.5);
+    }
+  // Route: dark outline under bright blue, then start and finish dots
+  const path = l => { x.beginPath(); l.forEach((p, i) => { const [a, b] = toCanvas(...merc(p[0], p[1], z)); i ? x.lineTo(a, b) : x.moveTo(a, b); }); };
+  x.lineJoin = 'round'; x.lineCap = 'round';
+  const lw = Math.max(6, bw / 55);
+  lines.forEach(l => { path(l); x.strokeStyle = '#0d1b24'; x.lineWidth = lw * 1.8; x.stroke(); path(l); x.strokeStyle = '#33ccff'; x.lineWidth = lw; x.stroke(); });
+  const dot = (p, c) => { const [a, b] = toCanvas(...merc(p[0], p[1], z)); x.beginPath(); x.arc(a, b, lw * 1.3, 0, Math.PI * 2); x.fillStyle = c; x.fill(); x.lineWidth = lw * 0.55; x.strokeStyle = '#0d1b24'; x.stroke(); };
+  const lastL = lines[lines.length - 1];
+  dot(lines[0][0], '#40c057'); dot(lastL[lastL.length - 1], '#ff6b6b');
+  x.restore();
+  // Small credit for the map data
+  x.font = `600 ${Math.round(bh / 26)}px -apple-system, system-ui, sans-serif`; x.textAlign = 'right'; x.fillStyle = 'rgba(255,255,255,.45)';
+  x.fillText('Esri, HERE, Garmin, © OpenStreetMap', bx + bw - bh / 30, by + bh - bh / 30);
+}
+
 async function drawRecap(r) {
-  const W = 1878, H = 2670, S = W / 440, c = document.createElement('canvas');
+  const W = RECAP_W, H = RECAP_H, S = W / 640, c = document.createElement('canvas');
   c.width = W; c.height = H;
   const x = c.getContext('2d'); x.scale(S, S);
-  const h = H / S;   // ≈ 625.5 design units tall
+  const h = H / S;   // ≈ 450 design units tall
   const F = (w, px) => `${w} ${px}px ui-rounded, "SF Pro Rounded", -apple-system, system-ui, sans-serif`;
   const rr = (X, Y, w, hh, rad, fill) => { x.beginPath(); x.roundRect(X, Y, w, hh, rad); x.fillStyle = fill; x.fill(); };
   const text = (t, X, Y, font, fill, align = 'left') => { x.font = font; x.fillStyle = fill; x.textAlign = align; x.textBaseline = 'alphabetic'; x.fillText(t, X, Y); };
   const keys = Object.keys(LEVEL_RULES), anyUp = keys.some(k => r.tracks[k].to > r.tracks[k].from);
   const glow = levelColour(Math.max(...keys.map(k => r.tracks[k].to)));
-
-  // Background
-  x.fillStyle = '#1b1d2a'; x.fillRect(0, 0, 440, h);
-  const g = x.createRadialGradient(220, 60, 0, 220, 60, 360);
-  g.addColorStop(0, glow + '55'); g.addColorStop(1, glow + '00');
-  x.fillStyle = g; x.fillRect(0, 0, 440, h);
-
-  // Heading
-  text(recapDate(r.ds), 28, 58, F(700, 16), '#9a9db0');
-  text(anyUp ? 'Level up day!' : 'Daily recap', 28, 96, F(900, 36), '#f5f5f7');
-
-  // Run and gym tiles
-  const e = r.e, tw = (440 - 56 - 14) / 2, ty = 120, th = 140;
+  const e = r.e;
   let runRoutes = [];
   if (e.run) { try { runRoutes = ((await getRoutes(r.ds)).routes || []).filter(rt => rt.line); } catch (err) {} }
-  const tile = (X, emoji, label, done, value) => {
-    rr(X, ty, tw, th, 26, done ? '#33CCFF' : '#262938');
-    const ink = done ? '#0d1b24' : '#6f7389';
-    x.globalAlpha = done ? 1 : 0.45; text(emoji, X + 20, ty + 54, F(400, 38), '#000'); x.globalAlpha = 1;
-    text(label, X + 20, ty + 86, F(800, 17), ink);
-    text(value, X + 20, ty + 120, F(900, 30), done ? '#0d1b24' : '#6f7389');
-  };
-  tile(28, '👟', 'Run', !!e.run, e.run ? (e.km ? `${fmt(e.km)} km` : 'Done') : 'No run');
-  tile(28 + tw + 14, '🏋️', 'Gym', !!e.gym, e.gym ? 'Done' : 'No gym');
+  const lines = runRoutes.map(rt => decodePolyline(rt.line)).filter(l => l.length > 1);
 
-  // The run's route, drawn in the top-right of the run tile
-  let shift = 0;
-  if (runRoutes.length) {
-    const lines = runRoutes.map(rt => decodePolyline(rt.line)).filter(l => l.length > 1);
-    const all = lines.flat();
-    if (all.length) {
-      const box = { x: 28 + tw - 12 - 80, y: ty + 12, w: 80, h: 80 };
-      rr(box.x, box.y, box.w, box.h, 16, 'rgba(13,27,36,.14)');
-      const midLat = all.reduce((a, p) => a + p[0], 0) / all.length, k = Math.cos(midLat * Math.PI / 180);
-      const xs = all.map(p => p[1] * k), ys = all.map(p => -p[0]);
-      const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
-      const pad = 10, sc = Math.min((box.w - 2 * pad) / (maxX - minX || 1e-9), (box.h - 2 * pad) / (maxY - minY || 1e-9));
-      const ox = box.x + (box.w - (maxX - minX) * sc) / 2, oy = box.y + (box.h - (maxY - minY) * sc) / 2;
-      const P = p => [ox + (p[1] * k - minX) * sc, oy + (-p[0] - minY) * sc];
-      x.lineJoin = 'round'; x.lineCap = 'round'; x.strokeStyle = '#0d1b24'; x.lineWidth = 3;
-      lines.forEach(l => { x.beginPath(); l.forEach((p, i) => { const [a, b] = P(p); i ? x.lineTo(a, b) : x.moveTo(a, b); }); x.stroke(); });
-      const dot = (p, c) => { const [a, b] = P(p); x.beginPath(); x.arc(a, b, 4, 0, Math.PI * 2); x.fillStyle = c; x.fill(); x.lineWidth = 1.5; x.strokeStyle = '#0d1b24'; x.stroke(); };
-      dot(lines[0][0], '#40c057'); const lastL = lines[lines.length - 1]; dot(lastL[lastL.length - 1], '#ff6b6b');
-    }
-    // Pace and heart rate under the run tile
-    const km = runRoutes.reduce((a, rt) => a + (rt.km || 0), 0), dur = runRoutes.reduce((a, rt) => a + (rt.duration || 0), 0);
-    const hrDur = runRoutes.reduce((a, rt) => a + (rt.avgHR ? rt.duration : 0), 0);
-    const hr = hrDur ? Math.round(runRoutes.reduce((a, rt) => a + (rt.avgHR || 0) * (rt.avgHR ? rt.duration : 0), 0) / hrDur) : 0;
-    const bits = [km && dur ? `⏱ ${fmtDur(dur / km)} /km` : '', hr ? `❤️ ${hr} bpm` : ''].filter(Boolean);
-    if (bits.length) { text(bits.join('   '), 28 + 4, ty + th + 26, F(800, 15), '#f5f5f7'); shift = 30; }
-  }
+  // Background
+  x.fillStyle = '#1b1d2a'; x.fillRect(0, 0, 640, h);
+  const g = x.createRadialGradient(160, 40, 0, 160, 40, 420);
+  g.addColorStop(0, glow + '55'); g.addColorStop(1, glow + '00');
+  x.fillStyle = g; x.fillRect(0, 0, 640, h);
 
-  // Levels
-  text('Levels', 28, 300 + shift, F(800, 16), '#9a9db0');
-  let y = 312 + shift;
-  const rowH = shift ? 76 : 80, gap = shift ? 8 : 10;
-  for (const k of keys) {
-    const R = LEVEL_RULES[k], t = r.tracks[k], up = t.to > t.from, col = levelColour(t.to);
-    rr(28, y, 384, rowH, 22, '#262938');
-    if (up) { x.lineWidth = 2; x.strokeStyle = col; x.beginPath(); x.roundRect(29, y + 1, 382, rowH - 2, 21); x.stroke(); }
-    rr(42, y + 12, 56, 56, 17, col);
-    text(String(t.to), 70, y + 50, F(900, t.to >= 100 ? 20 : 26), '#14161d', 'center');
-    text(`${R.icon} ${R.name}`, 112, y + 34, F(800, 18), '#f5f5f7');
-    const lvText = up ? `Lv ${t.from} → ${t.to}!` : t.to < t.from ? `Lv ${t.from} → ${t.to}` : `Lv ${t.to}`;
-    text(lvText, 112, y + 56, F(up ? 900 : 700, 15), up ? col : '#9a9db0');
-    // Progress to the next level
-    rr(112, y + 64, 160, 6, 3, '#3a3e55');
-    if (t.progress > 0) rr(112, y + 64, Math.max(6, 160 * t.progress), 6, 3, col);
-    const gn = t.gain;
-    text(`${gn >= 0 ? '+' : '−'}${Math.abs(gn)} XP`, 398, y + 49, F(900, 22), gn > 0 ? '#ffd43b' : gn < 0 ? '#ff6b6b' : '#6f7389', 'right');
-    y += rowH + gap;
-  }
-  // You, top right: photo (or initial) with your name beside it
-  const name = (profile.name || 'danny').trim(), ax = 412 - 54, ay = 30, ad = 54;
+  // Heading (left) and you (right)
+  text(recapDate(r.ds), 30, 46, F(700, 15), '#9a9db0');
+  text(anyUp ? 'Level up day!' : 'Daily recap', 30, 82, F(900, 32), '#f5f5f7');
+  const name = (profile.name || 'danny').trim(), ad = 48, ax = 610 - ad, ay = 26;
   x.save(); x.beginPath(); x.arc(ax + ad / 2, ay + ad / 2, ad / 2, 0, Math.PI * 2); x.closePath();
   const photo = profile.avatar ? await new Promise(res => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = profile.avatar; }) : null;
   if (photo) {
@@ -1870,17 +1883,75 @@ async function drawRecap(r) {
     x.drawImage(photo, (photo.width - sz) / 2, (photo.height - sz) / 2, sz, sz, ax, ay, ad, ad);
   } else {
     x.fillStyle = glow; x.fill();
-    text(name.charAt(0).toUpperCase() || 'D', ax + ad / 2, ay + ad / 2 + 9, F(900, 26), '#14161d', 'center');
+    text(name.charAt(0).toUpperCase() || 'D', ax + ad / 2, ay + ad / 2 + 8, F(900, 23), '#14161d', 'center');
   }
   x.restore();
   x.lineWidth = 2.5; x.strokeStyle = glow; x.beginPath(); x.arc(ax + ad / 2, ay + ad / 2, ad / 2 + 1.5, 0, Math.PI * 2); x.stroke();
-  text(name, ax - 12, ay + ad / 2 + 6, F(800, 17), '#f5f5f7', 'right');
+  text(name, ax - 12, ay + ad / 2 + 6, F(800, 16), '#f5f5f7', 'right');
+
+  // Left column: run tile (with map), pace and heart rate, gym tile
+  const LX = 30, LW = 330;
+  let y = 108;
+  const runH = 196, done = !!e.run;
+  rr(LX, y, LW, runH, 24, done ? '#33CCFF' : '#262938');
+  x.globalAlpha = done ? 1 : 0.45; text('👟', LX + 18, y + 50, F(400, 36), '#000'); x.globalAlpha = 1;
+  text('Run', LX + 18, y + runH - 62, F(800, 17), done ? '#0d1b24' : '#6f7389');
+  text(done ? (e.km ? `${fmt(e.km)} km` : 'Done') : 'No run', LX + 18, y + runH - 24, F(900, 32), done ? '#0d1b24' : '#6f7389');
+  if (lines.length) {
+    const mw = 178, mh = runH - 24;
+    await drawRouteMap(x, lines, LX + LW - 12 - mw, y + 12, mw, mh, 16);
+  }
+  y += runH;
+  if (runRoutes.length) {
+    const km = runRoutes.reduce((a, rt) => a + (rt.km || 0), 0), dur = runRoutes.reduce((a, rt) => a + (rt.duration || 0), 0);
+    const hrDur = runRoutes.reduce((a, rt) => a + (rt.avgHR ? rt.duration : 0), 0);
+    const hr = hrDur ? Math.round(runRoutes.reduce((a, rt) => a + (rt.avgHR || 0) * (rt.avgHR ? rt.duration : 0), 0) / hrDur) : 0;
+    const bits = [km && dur ? `⏱ ${fmtDur(dur / km)} /km` : '', dur ? `🕒 ${fmtDur(dur)}` : '', hr ? `❤️ ${hr} bpm` : ''].filter(Boolean);
+    if (bits.length) text(bits.join('    '), LX + 4, y + 28, F(800, 15), '#f5f5f7');
+    y += 42;
+  } else y += 14;
+  const gymH = Math.max(70, h - 30 - y), gd = !!e.gym;
+  rr(LX, y, LW, gymH, 22, gd ? '#33CCFF' : '#262938');
+  x.globalAlpha = gd ? 1 : 0.45; text('🏋️', LX + 18, y + gymH / 2 + 12, F(400, 32), '#000'); x.globalAlpha = 1;
+  text('Gym', LX + 72, y + gymH / 2 - 4, F(800, 16), gd ? '#0d1b24' : '#6f7389');
+  text(gd ? 'Done' : 'No gym', LX + 72, y + gymH / 2 + 24, F(900, 26), gd ? '#0d1b24' : '#6f7389');
+
+  // Right column: levels
+  const RX = 380, RW = 230;
+  text('Levels', RX, 124, F(800, 15), '#9a9db0');
+  const rowH = (h - 30 - 136 - 2 * 10) / 3;
+  let ly = 136;
+  for (const k of keys) {
+    const R = LEVEL_RULES[k], t = r.tracks[k], up = t.to > t.from, col = levelColour(t.to);
+    rr(RX, ly, RW, rowH, 20, '#262938');
+    if (up) { x.lineWidth = 2; x.strokeStyle = col; x.beginPath(); x.roundRect(RX + 1, ly + 1, RW - 2, rowH - 2, 19); x.stroke(); }
+    const bs = 50, by = ly + (rowH - bs) / 2;
+    rr(RX + 12, by, bs, bs, 15, col);
+    text(String(t.to), RX + 12 + bs / 2, by + bs / 2 + 9, F(900, t.to >= 100 ? 18 : 24), '#14161d', 'center');
+    const tx = RX + 74;
+    text(`${R.icon} ${R.name}`, tx, ly + rowH / 2 - 14, F(800, 16), '#f5f5f7');
+    const lvText = up ? `Lv ${t.from} → ${t.to}!` : t.to < t.from ? `Lv ${t.from} → ${t.to}` : `Lv ${t.to}`;
+    text(lvText, tx, ly + rowH / 2 + 8, F(up ? 900 : 700, 14), up ? col : '#9a9db0');
+    rr(tx, ly + rowH / 2 + 18, 80, 5, 2.5, '#3a3e55');
+    if (t.progress > 0) rr(tx, ly + rowH / 2 + 18, Math.max(5, 80 * t.progress), 5, 2.5, col);
+    const gn = t.gain;
+    text(`${gn >= 0 ? '+' : '−'}${Math.abs(gn)} XP`, RX + RW - 12, ly + rowH / 2 + 7, F(900, 18), gn > 0 ? '#ffd43b' : gn < 0 ? '#ff6b6b' : '#6f7389', 'right');
+    ly += rowH + 10;
+  }
   return c;
+}
+// Made as soon as the confirmation opens, so tapping Share opens the share sheet straight away
+let recapBlob = null;
+function prepareRecapImage(r) {
+  recapBlob = drawRecap(r).then(c => new Promise(res => c.toBlob(res, 'image/png'))).catch(() => null);
 }
 $('rcShare').addEventListener('click', async () => {
   if (!lastRecap) return;
-  const c = await drawRecap(lastRecap);
-  const blob = await new Promise(res => c.toBlob(res, 'image/png'));
+  if (!recapBlob) prepareRecapImage(lastRecap);
+  const btn = $('rcShare'); btn.textContent = 'Making image…';
+  const blob = await recapBlob;
+  btn.textContent = 'Share';
+  if (!blob) { toast('Couldn\'t make the image. Try again.'); recapBlob = null; return; }
   const file = new File([blob], `recap-${lastRecap.ds}.png`, { type: 'image/png' });
   try {
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
@@ -2107,8 +2178,9 @@ async function showRunRoutes(ds) {
     const map = L.map(el, { zoomControl: false, attributionControl: true, scrollWheelZoom: false });
     // Esri's dark grey basemap and labels (no key needed)
     const esri = n => `https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/${n}/MapServer/tile/{z}/{y}/{x}`;
-    L.tileLayer(esri('World_Dark_Gray_Base'), { maxNativeZoom: 16, maxZoom: 19, attribution: 'Esri, HERE, Garmin, © OpenStreetMap' }).addTo(map);
-    L.tileLayer(esri('World_Dark_Gray_Reference'), { maxNativeZoom: 16, maxZoom: 19 }).addTo(map);
+    // detectRetina: on the phone's sharp screen, load the next zoom level's tiles at half size
+    L.tileLayer(esri('World_Dark_Gray_Base'), { maxNativeZoom: 16, maxZoom: 19, detectRetina: true, attribution: 'Esri, HERE, Garmin, © OpenStreetMap' }).addTo(map);
+    L.tileLayer(esri('World_Dark_Gray_Reference'), { maxNativeZoom: 16, maxZoom: 19, detectRetina: true }).addTo(map);
     L.polyline(pts, { color: '#33ccff', weight: 4, opacity: .95, lineJoin: 'round' }).addTo(map);
     L.circleMarker(pts[0], { radius: 6, color: '#0d1b24', weight: 2, fillColor: '#40c057', fillOpacity: 1 }).addTo(map);
     L.circleMarker(pts[pts.length - 1], { radius: 6, color: '#0d1b24', weight: 2, fillColor: '#ff6b6b', fillOpacity: 1 }).addTo(map);

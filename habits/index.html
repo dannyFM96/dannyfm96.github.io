@@ -936,7 +936,7 @@ function pageScrollTo(y, smooth) {
   if (sc) sc.scrollTo({ top: y, behavior: smooth ? 'smooth' : 'auto' });
 }
 // Bump this with every update so you can check which version your phone has loaded (⚙︎ menu)
-const APP_VERSION = '2 Dec 2026, 2:50 pm';
+const APP_VERSION = '2 Dec 2026, 2:55 pm';
 /* ---------- Storage ---------- */
 const KEY_DATA = 'habit-tracker:entries';
 const KEY_DIRTY = 'habit-tracker:dirty';
@@ -1692,6 +1692,24 @@ function showXPGain(key, delta, i) {
   if (badge) { badge.classList.remove('bump'); void badge.offsetWidth; badge.classList.add('bump'); }
 }
 
+/* ---------- Keep the page pinned after iOS sheets (share sheet, etc.) ----------
+   The share sheet can leave the window nudged, which drags the tab bar up from the bottom. */
+function settleViewport() {
+  const fix = () => {
+    if (window.scrollY || document.documentElement.scrollTop || document.body.scrollTop) {
+      window.scrollTo(0, 0); document.documentElement.scrollTop = 0; document.body.scrollTop = 0;
+    }
+    const nav = document.querySelector('nav');
+    nav.style.transform = 'translateZ(0)';
+    requestAnimationFrame(() => { nav.style.transform = ''; });
+  };
+  fix(); setTimeout(fix, 150); setTimeout(fix, 500);
+}
+window.addEventListener('focus', settleViewport);
+window.addEventListener('pageshow', settleViewport);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) settleViewport(); });
+if (window.visualViewport) window.visualViewport.addEventListener('resize', () => setTimeout(settleViewport, 50));
+
 /* ---------- Submitted confirmation and share image ---------- */
 function whenCelebrationsDone(fn) {
   if (celebrating || celebrateQueue.length || !$('lvlUp').hidden) setTimeout(() => whenCelebrationsDone(fn), 250);
@@ -1722,7 +1740,7 @@ $('rcDone').addEventListener('click', () => { $('recap').hidden = true; });
 $('rcPreviewClose').addEventListener('click', () => { $('rcPreview').hidden = true; });
 
 // Recap image at the iPhone Duo's unfolded screen size (1878 × 2670)
-function drawRecap(r) {
+async function drawRecap(r) {
   const W = 1878, H = 2670, S = W / 440, c = document.createElement('canvas');
   c.width = W; c.height = H;
   const x = c.getContext('2d'); x.scale(S, S);
@@ -1775,16 +1793,33 @@ function drawRecap(r) {
     text(`${gn >= 0 ? '+' : '−'}${Math.abs(gn)} XP`, 398, y + 49, F(900, 22), gn > 0 ? '#ffd43b' : gn < 0 ? '#ff6b6b' : '#6f7389', 'right');
     y += rowH + gap;
   }
-  text('Habits', 220, h - 20, F(800, 14), '#6f7389', 'center');
+  // You, top right: photo (or initial) with your name beside it
+  const name = (profile.name || 'danny').trim(), ax = 412 - 54, ay = 30, ad = 54;
+  x.save(); x.beginPath(); x.arc(ax + ad / 2, ay + ad / 2, ad / 2, 0, Math.PI * 2); x.closePath();
+  const photo = profile.avatar ? await new Promise(res => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = profile.avatar; }) : null;
+  if (photo) {
+    x.clip();
+    const sz = Math.min(photo.width, photo.height);
+    x.drawImage(photo, (photo.width - sz) / 2, (photo.height - sz) / 2, sz, sz, ax, ay, ad, ad);
+  } else {
+    x.fillStyle = glow; x.fill();
+    text(name.charAt(0).toUpperCase() || 'D', ax + ad / 2, ay + ad / 2 + 9, F(900, 26), '#14161d', 'center');
+  }
+  x.restore();
+  x.lineWidth = 2.5; x.strokeStyle = glow; x.beginPath(); x.arc(ax + ad / 2, ay + ad / 2, ad / 2 + 1.5, 0, Math.PI * 2); x.stroke();
+  text(name, ax - 12, ay + ad / 2 + 6, F(800, 17), '#f5f5f7', 'right');
   return c;
 }
 $('rcShare').addEventListener('click', async () => {
   if (!lastRecap) return;
-  const c = drawRecap(lastRecap);
+  const c = await drawRecap(lastRecap);
   const blob = await new Promise(res => c.toBlob(res, 'image/png'));
   const file = new File([blob], `recap-${lastRecap.ds}.png`, { type: 'image/png' });
   try {
-    if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file] }); return; }
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      try { await navigator.share({ files: [file] }); } finally { settleViewport(); }
+      return;
+    }
   } catch (err) { if (err.name === 'AbortError') return; }
   $('rcImg').src = URL.createObjectURL(blob);   // no share sheet: show it to press and hold
   $('rcPreview').hidden = false;

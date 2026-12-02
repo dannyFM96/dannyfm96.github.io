@@ -942,7 +942,7 @@ function pageScrollTo(y, smooth) {
   if (sc) sc.scrollTo({ top: y, behavior: smooth ? 'smooth' : 'auto' });
 }
 // Bump this with every update so you can check which version your phone has loaded (⚙︎ menu)
-const APP_VERSION = '2 Dec 2026, 4:08 pm';
+const APP_VERSION = '2 Dec 2026, 4:20 pm';
 /* ---------- Storage ---------- */
 const KEY_DATA = 'habit-tracker:entries';
 const KEY_DIRTY = 'habit-tracker:dirty';
@@ -1357,7 +1357,7 @@ function renderCalendar() {
     const dxp = calShow.xp && ds <= t && (e.run || e.gym) ? dayXPByTrack(ds) : null;
     btn.innerHTML = `<span class="num">${day}</span>${emojisFor(e, dxp)}`;
     if (ds < t) btn.addEventListener('click', () => showDay(ds));
-    else if (ds === t) btn.addEventListener('click', () => { viewDate = t; showTab('today'); });
+    else if (ds === t) btn.addEventListener('click', () => showDay(ds));
     else btn.disabled = true;
     if (isSplit() && ds === viewDate) btn.classList.add('editing');
     cal.appendChild(btn);
@@ -1960,6 +1960,15 @@ $('photoRemove').addEventListener('click', () => { profile.avatar = ''; saveProf
 $('avatarBtn').addEventListener('click', () => openSettings());
 
 /* ---------- Past day overview (read-only) ---------- */
+// Steps and sleep from Apple Health (via your sheet), shown once any have been imported
+let healthDaily = readJSON('habit-tracker:health-daily', {});
+function healthItems(ds, item) {
+  if (!Object.keys(healthDaily).length) return '';
+  const h = healthDaily[ds] || {};
+  const steps = h.steps > 0 ? Math.round(h.steps).toLocaleString() : 'No data';
+  const sl = h.sleep > 0 ? `${Math.floor(h.sleep / 60)}h ${String(Math.round(h.sleep % 60)).padStart(2, '0')}m` : 'No data';
+  return `<div class="day-list">${item('👣', 'Steps', steps, h.steps > 0)}${item('😴', 'Sleep', sl, h.sleep > 0)}</div>`;
+}
 function showDay(ds) {
   const e = getEntry(ds);
   const d = parseYmd(ds);
@@ -1982,6 +1991,8 @@ function showDay(ds) {
     <div class="day-list">
       ${item(drinkEmoji(e.drinks), 'Standard drinks', e.drinks ? fmt(e.drinks) : 'None', e.drinks > 0)}
     </div>
+    ${healthItems(ds, item)}
+    ${ds === todayStr() && !isSubmitted(ds) ? '<p class="day-note">Not submitted yet.</p>' : ''}
     ${canEdit ? '<p class="day-note">You can still edit this day.</p>' : ''}
     <div class="btns">
       ${canEdit ? '<button class="btn primary" id="dayEdit">Edit this day</button>' : ''}
@@ -2491,6 +2502,7 @@ async function sync(pull) {
         }
       }
       if (changed) { saveLocal(); renderCurrent(); }
+      if (data.daily && typeof data.daily === 'object') { healthDaily = data.daily; writeJSON('habit-tracker:health-daily', healthDaily); }
       if (Array.isArray(data.health)) applyHealth(data.health);
       else if (healthAsked) { healthAsked = false; toast('⌚ Your sheet isn\'t sending Apple Health data yet.\nUpdate the Apps Script and deploy a new version.'); }
     }

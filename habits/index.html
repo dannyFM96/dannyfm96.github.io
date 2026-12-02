@@ -634,6 +634,10 @@
   .rc-preview img { max-width: 100%; max-height: 100%; min-height: 0; object-fit: contain; border-radius: 18px; align-self: center; }
   .rc-preview p { margin: 0; color: var(--muted); font-size: 14px; }
 
+  /* Small, quiet "Edit this day" link under the day details */
+  .day-edit-link { display: block; margin: 14px auto 0; border: 0; background: none; padding: 6px 10px;
+    color: var(--muted); opacity: .7; font-size: 12.5px; font-weight: 600; }
+
   /* Apple Health import */
   .health-btn { display: block; margin: -4px auto 14px; border: 1px solid var(--line); background: var(--card); color: var(--text);
     font-family: var(--round); font-weight: 700; font-size: 14px; padding: 8px 14px; border-radius: 999px; }
@@ -942,7 +946,7 @@ function pageScrollTo(y, smooth) {
   if (sc) sc.scrollTo({ top: y, behavior: smooth ? 'smooth' : 'auto' });
 }
 // Bump this with every update so you can check which version your phone has loaded (⚙︎ menu)
-const APP_VERSION = '2 Dec 2026, 4:48 pm';
+const APP_VERSION = '2 Dec 2026, 4:52 pm';
 /* ---------- Storage ---------- */
 const KEY_DATA = 'habit-tracker:entries';
 const KEY_DIRTY = 'habit-tracker:dirty';
@@ -2014,11 +2018,10 @@ function showDay(ds) {
     </div>
     ${healthItems(ds, item)}
     ${ds === todayStr() && !isSubmitted(ds) ? '<p class="day-note">Not submitted yet.</p>' : ''}
-    ${canEdit ? '<p class="day-note">You can still edit this day.</p>' : ''}
     <div class="btns">
-      ${canEdit ? '<button class="btn primary" id="dayEdit">Edit this day</button>' : ''}
       <button class="btn" id="dayClose">Done</button>
-    </div>`;
+    </div>
+    ${canEdit ? '<button class="day-edit-link" id="dayEdit">Edit this day</button>' : ''}`;
   $('dayOverlay').classList.add('open');
   $('dayClose').addEventListener('click', () => $('dayOverlay').classList.remove('open'));
   if (canEdit) $('dayEdit').addEventListener('click', () => {

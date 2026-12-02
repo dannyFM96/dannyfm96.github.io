@@ -942,7 +942,7 @@ function pageScrollTo(y, smooth) {
   if (sc) sc.scrollTo({ top: y, behavior: smooth ? 'smooth' : 'auto' });
 }
 // Bump this with every update so you can check which version your phone has loaded (⚙︎ menu)
-const APP_VERSION = '2 Dec 2026, 4:45 pm';
+const APP_VERSION = '2 Dec 2026, 4:48 pm';
 /* ---------- Storage ---------- */
 const KEY_DATA = 'habit-tracker:entries';
 const KEY_DIRTY = 'habit-tracker:dirty';
@@ -1211,9 +1211,8 @@ function setInput(input, value) {
   input.placeholder = '0';
 }
 
-// Days you can still edit: today plus this many days back
-const EDITABLE_DAYS_BACK = 2;
-const editableFrom = () => ymd(addDays(new Date(), -EDITABLE_DAYS_BACK));
+// Any past day can be edited (so missed days and late Apple Health syncs can always be logged)
+const editableFrom = () => '0000-01-01';
 function renderToday() {
   if (viewDate < editableFrom() || viewDate > todayStr()) viewDate = todayStr();
   const e = formGet();

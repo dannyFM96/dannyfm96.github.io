@@ -664,7 +664,8 @@
      (iOS can mis-place fixed bars after the screen size changes, e.g. folding the Duo) */
   html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
   body { min-height: 0; }
-  #scroller { position: fixed; inset: 0; overflow-y: auto; overflow-x: hidden;
+  nav { bottom: calc(-1 * var(--vp-gap, 0px)) !important; }
+  #scroller { position: fixed; inset: 0; bottom: calc(-1 * var(--vp-gap, 0px)); overflow-y: auto; overflow-x: hidden;
     -webkit-overflow-scrolling: touch; overscroll-behavior-y: contain; }
 
   /* Past day overview */
@@ -942,7 +943,7 @@ function pageScrollTo(y, smooth) {
   if (sc) sc.scrollTo({ top: y, behavior: smooth ? 'smooth' : 'auto' });
 }
 // Bump this with every update so you can check which version your phone has loaded (⚙︎ menu)
-const APP_VERSION = '2 Dec 2026, 4:35 pm';
+const APP_VERSION = '2 Dec 2026, 4:40 pm';
 /* ---------- Storage ---------- */
 const KEY_DATA = 'habit-tracker:entries';
 const KEY_DIRTY = 'habit-tracker:dirty';
@@ -1700,8 +1701,22 @@ function showXPGain(key, delta, i) {
 
 /* ---------- Keep the page pinned after iOS sheets (share sheet, etc.) ----------
    The share sheet can leave the window nudged, which drags the tab bar up from the bottom. */
+// After switching apps, iOS sometimes hands a Home Screen app a shorter screen than it really has,
+// leaving a gap under the tab bar. Remember the full height for each screen width and stretch back to it.
+let vpMax = readJSON('habit-tracker:vp-max', {});
+function checkViewport() {
+  const w = String(Math.round(window.innerWidth)), h = window.innerHeight;
+  const ae = document.activeElement, typing = ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName);
+  if (!typing && h > (vpMax[w] || 0)) { vpMax[w] = h; writeJSON('habit-tracker:vp-max', vpMax); }
+  const gap = typing ? 0 : Math.min(240, Math.max(0, (vpMax[w] || h) - h));
+  document.documentElement.style.setProperty('--vp-gap', gap + 'px');
+}
+window.addEventListener('resize', checkViewport);
+window.addEventListener('orientationchange', () => setTimeout(checkViewport, 300));
+checkViewport();
 function settleViewport() {
   const fix = () => {
+    checkViewport();
     if (window.scrollY || document.documentElement.scrollTop || document.body.scrollTop) {
       window.scrollTo(0, 0); document.documentElement.scrollTop = 0; document.body.scrollTop = 0;
     }
@@ -2632,6 +2647,7 @@ let healthSeen = readJSON('habit-tracker:health-seen', {});
 let healthAsked = false;   // you just tapped the button, so say something even if nothing is new
 function applyHealth(days) {
   const from = editableFrom(), t = todayStr(), added = [];
+  const asked = healthAsked; healthAsked = false;   // tapping the button always fills in what Apple has
   for (const h of days) {
     if (!h || h.date < from || h.date > t) continue;
     const sig = `${+!!h.run}|${num(h.km)}|${+!!h.gym}`;
@@ -2640,7 +2656,7 @@ function applyHealth(days) {
     const same = next.run === !!cur.run && next.km === num(cur.km) && next.gym === !!cur.gym;
     // Already offered and you've since submitted or changed it yourself: leave your version alone.
     // A day with nothing entered at all always gets it (e.g. if a draft was cancelled).
-    const reviewed = healthSeen[h.date] === sig && (isSubmitted(h.date) || drafts[h.date]);
+    const reviewed = !asked && healthSeen[h.date] === sig && (isSubmitted(h.date) || drafts[h.date]);
     healthSeen[h.date] = sig;
     if (same || reviewed) continue;
     drafts[h.date] = { drinks: num(cur.drinks), ...next };
@@ -2648,13 +2664,12 @@ function applyHealth(days) {
   }
   for (const d of Object.keys(healthSeen)) if (d < from) delete healthSeen[d];
   writeJSON('habit-tracker:health-seen', healthSeen);
-  const asked = healthAsked; healthAsked = false;
   if (!added.length) {
     if (asked) {
       const last = days.filter(h => h && h.date <= t).sort((a, b) => a.date < b.date ? 1 : -1)[0];
       const nDaily = Object.keys(healthDaily).length;
       toast('⌚ Apple Health checked: nothing new to add.'
-        + (last ? `\nLatest workout: ${last.date} (already in the app)` : '\nNo workouts in your sheet yet.')
+        + (last ? `\nLatest workout: ${last.date} (already filled in)` : '\nNo workouts in your sheet yet.')
         + `\nSteps/sleep: ${nDaily ? nDaily + ' days received' : 'none received yet'}`);
     }
     return;

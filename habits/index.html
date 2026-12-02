@@ -606,6 +606,34 @@
   .wk-xp.up { color: var(--green); }
   .wk-xp.down { color: #ff6b6b; }
 
+  /* Submitted confirmation */
+  .recap { position: fixed; inset: 0; z-index: 58; display: grid; place-items: center; padding: 20px;
+    background: rgba(11,12,18,.9); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); animation: luFade .25s ease-out both; }
+  .recap[hidden] { display: none; }
+  .rc-card { width: min(100%, 380px); background: var(--card); border: 1px solid var(--line); border-radius: 26px; padding: 22px 18px 18px;
+    text-align: center; animation: luCardIn .45s cubic-bezier(.2,1.4,.4,1) both; }
+  .rc-tick { width: 54px; height: 54px; margin: 0 auto 8px; border-radius: 50%; background: var(--green); color: #0f1a14;
+    display: grid; place-items: center; font-size: 30px; font-weight: 900; }
+  .rc-card h2 { margin: 0; font-family: var(--round); font-size: 26px; font-weight: 900; }
+  .rc-date { margin: 2px 0 14px; color: var(--muted); font-size: 14px; }
+  .rc-acts { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-bottom: 16px; }
+  .rc-acts span { font-family: var(--round); font-weight: 800; font-size: 15px; padding: 8px 12px; border-radius: 999px; background: var(--card2); }
+  .rc-acts span.on { background: #33CCFF; color: #0d1b24; }
+  .rc-levels { display: grid; gap: 8px; text-align: left; margin-bottom: 18px; }
+  .rc-lv { display: grid; grid-template-columns: 42px 1fr auto; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 16px; background: var(--card2); }
+  .rc-lv .bd { width: 42px; height: 42px; border-radius: 13px; background: var(--tier); color: #14161d; display: grid; place-items: center;
+    font-family: var(--round); font-weight: 900; font-size: 19px; }
+  .rc-lv b { font-family: var(--round); font-size: 15px; display: block; }
+  .rc-lv small { color: var(--muted); font-size: 13px; font-weight: 600; }
+  .rc-lv small.up { color: var(--tier); font-weight: 800; }
+  .rc-lv .gain { font-family: var(--round); font-weight: 900; font-size: 17px; color: #ffd43b; }
+  .rc-lv .gain.zero { color: var(--muted); }
+  .rc-lv .gain.neg { color: var(--red); }
+  .rc-btns { display: grid; grid-template-columns: 1fr 1.4fr; gap: 10px; }
+  .rc-preview { grid-template-rows: 1fr auto auto; gap: 12px; text-align: center; }
+  .rc-preview img { max-width: 100%; max-height: 100%; min-height: 0; object-fit: contain; border-radius: 18px; align-self: center; }
+  .rc-preview p { margin: 0; color: var(--muted); font-size: 14px; }
+
   /* Sliding between tabs */
   main.sliding { will-change: transform; }
 
@@ -696,6 +724,27 @@
     <div class="lu-sub" id="luSub"></div>
     <button class="btn primary lu-btn" id="luBtn">Let's go</button>
   </div>
+</div>
+
+<!-- Submitted confirmation, with a shareable recap image -->
+<div class="recap" id="recap" hidden>
+  <div class="rc-card" role="dialog" aria-modal="true" aria-labelledby="rcTitle">
+    <div class="rc-tick">✓</div>
+    <h2 id="rcTitle">Submitted</h2>
+    <p class="rc-date" id="rcDate"></p>
+    <div class="rc-acts" id="rcActs"></div>
+    <div class="rc-levels" id="rcLevels"></div>
+    <div class="rc-btns">
+      <button class="btn" id="rcDone">Done</button>
+      <button class="btn primary" id="rcShare">Share</button>
+    </div>
+  </div>
+</div>
+<!-- Shown only if the phone can't open the share sheet: press and hold to save -->
+<div class="recap rc-preview" id="rcPreview" hidden>
+  <img id="rcImg" alt="Daily recap">
+  <p>Press and hold the image to save or share it.</p>
+  <button class="btn" id="rcPreviewClose">Close</button>
 </div>
 
 <main>
@@ -887,7 +936,7 @@ function pageScrollTo(y, smooth) {
   if (sc) sc.scrollTo({ top: y, behavior: smooth ? 'smooth' : 'auto' });
 }
 // Bump this with every update so you can check which version your phone has loaded (⚙︎ menu)
-const APP_VERSION = '2 Dec 2026, 11:30 am';
+const APP_VERSION = '2 Dec 2026, 2:50 pm';
 /* ---------- Storage ---------- */
 const KEY_DATA = 'habit-tracker:entries';
 const KEY_DIRTY = 'habit-tracker:dirty';
@@ -1011,7 +1060,14 @@ function renderSubmitBar() {
 function submitDay() {
   const ds = viewDate, d = drafts[ds] || Object.fromEntries(FORM_FIELDS.map(f => [f, getEntry(ds)[f] ?? (f === 'dinner' ? '' : 0)]));
   delete drafts[ds]; saveDrafts();
+  const before = computeLevels();
   setEntry(ds, d);                         // saves, syncs and updates levels
+  // Confirmation once the +XP pop-ups and any level-up celebrations are done
+  const after = computeLevels();
+  const recap = { ds, e: { ...getEntry(ds) }, tracks: Object.fromEntries(Object.keys(LEVEL_RULES).map(k => [k, {
+    from: before[k].level, to: after[k].level, gain: Math.round(after[k].xp - before[k].xp), progress: Math.min(1, after[k].progress) }])) };
+  const levelledUp = Object.values(recap.tracks).some(t => t.to > t.from);
+  setTimeout(() => whenCelebrationsDone(() => showRecap(recap)), levelledUp ? 2400 : 1700);
   clearTimeout(announceTimer);             // celebrate now rather than after the usual pause
   renderToday();
   pageScrollTo(0, !reduceMotion());
@@ -1635,6 +1691,104 @@ function showXPGain(key, delta, i) {
   setTimeout(() => el.remove(), 2000 + i * 120);
   if (badge) { badge.classList.remove('bump'); void badge.offsetWidth; badge.classList.add('bump'); }
 }
+
+/* ---------- Submitted confirmation and share image ---------- */
+function whenCelebrationsDone(fn) {
+  if (celebrating || celebrateQueue.length || !$('lvlUp').hidden) setTimeout(() => whenCelebrationsDone(fn), 250);
+  else fn();
+}
+let lastRecap = null;
+const recapDate = ds => parseYmd(ds).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
+function showRecap(r) {
+  lastRecap = r;
+  const e = r.e, acts = [];
+  if (e.run) acts.push(`<span class="on">👟 Run${e.km ? ` · ${fmt(e.km)} km` : ''}</span>`);
+  if (e.gym) acts.push('<span class="on">🏋️ Gym</span>');
+  if (!e.run && !e.gym) acts.push('<span>😴 Rest day</span>');
+  if (e.drinks > 0) acts.push(`<span>🍺 ${fmt(e.drinks)} ${e.drinks === 1 ? 'drink' : 'drinks'}</span>`);
+  $('rcDate').textContent = recapDate(r.ds);
+  $('rcActs').innerHTML = acts.join('');
+  $('rcLevels').innerHTML = Object.keys(LEVEL_RULES).map(k => {
+    const R = LEVEL_RULES[k], t = r.tracks[k], up = t.to > t.from;
+    const lvText = up ? `Lv ${t.from} → ${t.to}!` : t.to < t.from ? `Lv ${t.from} → ${t.to}` : `Lv ${t.to}`;
+    const g = t.gain;
+    return `<div class="rc-lv" style="--tier:${levelColour(t.to)}"><div class="bd">${t.to}</div>
+      <div><b>${R.icon} ${R.name}</b><small class="${up ? 'up' : ''}">${up ? '⬆️ ' : ''}${lvText}</small></div>
+      <div class="gain${g ? (g < 0 ? ' neg' : '') : ' zero'}">${g >= 0 ? '+' : '−'}${Math.abs(g)} XP</div></div>`;
+  }).join('');
+  $('recap').hidden = false;
+}
+$('rcDone').addEventListener('click', () => { $('recap').hidden = true; });
+$('rcPreviewClose').addEventListener('click', () => { $('rcPreview').hidden = true; });
+
+// Recap image at the iPhone Duo's unfolded screen size (1878 × 2670)
+function drawRecap(r) {
+  const W = 1878, H = 2670, S = W / 440, c = document.createElement('canvas');
+  c.width = W; c.height = H;
+  const x = c.getContext('2d'); x.scale(S, S);
+  const h = H / S;   // ≈ 625.5 design units tall
+  const F = (w, px) => `${w} ${px}px ui-rounded, "SF Pro Rounded", -apple-system, system-ui, sans-serif`;
+  const rr = (X, Y, w, hh, rad, fill) => { x.beginPath(); x.roundRect(X, Y, w, hh, rad); x.fillStyle = fill; x.fill(); };
+  const text = (t, X, Y, font, fill, align = 'left') => { x.font = font; x.fillStyle = fill; x.textAlign = align; x.textBaseline = 'alphabetic'; x.fillText(t, X, Y); };
+  const keys = Object.keys(LEVEL_RULES), anyUp = keys.some(k => r.tracks[k].to > r.tracks[k].from);
+  const glow = levelColour(Math.max(...keys.map(k => r.tracks[k].to)));
+
+  // Background
+  x.fillStyle = '#1b1d2a'; x.fillRect(0, 0, 440, h);
+  const g = x.createRadialGradient(220, 60, 0, 220, 60, 360);
+  g.addColorStop(0, glow + '55'); g.addColorStop(1, glow + '00');
+  x.fillStyle = g; x.fillRect(0, 0, 440, h);
+
+  // Heading
+  text(recapDate(r.ds), 28, 58, F(700, 16), '#9a9db0');
+  text(anyUp ? 'Level up day!' : 'Daily recap', 28, 96, F(900, 36), '#f5f5f7');
+
+  // Run and gym tiles
+  const e = r.e, tw = (440 - 56 - 14) / 2, ty = 120, th = 140;
+  const tile = (X, emoji, label, done, value) => {
+    rr(X, ty, tw, th, 26, done ? '#33CCFF' : '#262938');
+    const ink = done ? '#0d1b24' : '#6f7389';
+    x.globalAlpha = done ? 1 : 0.45; text(emoji, X + 20, ty + 54, F(400, 38), '#000'); x.globalAlpha = 1;
+    text(label, X + 20, ty + 86, F(800, 17), ink);
+    text(value, X + 20, ty + 120, F(900, 30), done ? '#0d1b24' : '#6f7389');
+  };
+  tile(28, '👟', 'Run', !!e.run, e.run ? (e.km ? `${fmt(e.km)} km` : 'Done') : 'No run');
+  tile(28 + tw + 14, '🏋️', 'Gym', !!e.gym, e.gym ? 'Done' : 'No gym');
+
+  // Levels
+  text('Levels', 28, 300, F(800, 16), '#9a9db0');
+  let y = 312;
+  const rowH = 80, gap = 10;
+  for (const k of keys) {
+    const R = LEVEL_RULES[k], t = r.tracks[k], up = t.to > t.from, col = levelColour(t.to);
+    rr(28, y, 384, rowH, 22, '#262938');
+    if (up) { x.lineWidth = 2; x.strokeStyle = col; x.beginPath(); x.roundRect(29, y + 1, 382, rowH - 2, 21); x.stroke(); }
+    rr(42, y + 12, 56, 56, 17, col);
+    text(String(t.to), 70, y + 50, F(900, t.to >= 100 ? 20 : 26), '#14161d', 'center');
+    text(`${R.icon} ${R.name}`, 112, y + 34, F(800, 18), '#f5f5f7');
+    const lvText = up ? `Lv ${t.from} → ${t.to}!` : t.to < t.from ? `Lv ${t.from} → ${t.to}` : `Lv ${t.to}`;
+    text(lvText, 112, y + 56, F(up ? 900 : 700, 15), up ? col : '#9a9db0');
+    // Progress to the next level
+    rr(112, y + 64, 160, 6, 3, '#3a3e55');
+    if (t.progress > 0) rr(112, y + 64, Math.max(6, 160 * t.progress), 6, 3, col);
+    const gn = t.gain;
+    text(`${gn >= 0 ? '+' : '−'}${Math.abs(gn)} XP`, 398, y + 49, F(900, 22), gn > 0 ? '#ffd43b' : gn < 0 ? '#ff6b6b' : '#6f7389', 'right');
+    y += rowH + gap;
+  }
+  text('Habits', 220, h - 20, F(800, 14), '#6f7389', 'center');
+  return c;
+}
+$('rcShare').addEventListener('click', async () => {
+  if (!lastRecap) return;
+  const c = drawRecap(lastRecap);
+  const blob = await new Promise(res => c.toBlob(res, 'image/png'));
+  const file = new File([blob], `recap-${lastRecap.ds}.png`, { type: 'image/png' });
+  try {
+    if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file] }); return; }
+  } catch (err) { if (err.name === 'AbortError') return; }
+  $('rcImg').src = URL.createObjectURL(blob);   // no share sheet: show it to press and hold
+  $('rcPreview').hidden = false;
+});
 
 let toastTimer;
 function toast(msg) {

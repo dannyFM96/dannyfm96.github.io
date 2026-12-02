@@ -942,7 +942,7 @@ function pageScrollTo(y, smooth) {
   if (sc) sc.scrollTo({ top: y, behavior: smooth ? 'smooth' : 'auto' });
 }
 // Bump this with every update so you can check which version your phone has loaded (⚙︎ menu)
-const APP_VERSION = '2 Dec 2026, 4:20 pm';
+const APP_VERSION = '2 Dec 2026, 4:08 pm';
 /* ---------- Storage ---------- */
 const KEY_DATA = 'habit-tracker:entries';
 const KEY_DIRTY = 'habit-tracker:dirty';
@@ -2492,6 +2492,7 @@ async function sync(pull) {
       }
       if (changed) { saveLocal(); renderCurrent(); }
       if (Array.isArray(data.health)) applyHealth(data.health);
+      else if (healthAsked) { healthAsked = false; toast('⌚ Your sheet isn\'t sending Apple Health data yet.\nUpdate the Apps Script and deploy a new version.'); }
     }
 
     const dates = Object.keys(dirty);
@@ -2524,6 +2525,7 @@ async function sync(pull) {
    sheet. Each new or changed day becomes a draft here, so you can check it and submit. */
 const SHORTCUT_NAME = 'Habits Sync';
 let healthSeen = readJSON('habit-tracker:health-seen', {});
+let healthAsked = false;   // you just tapped the button, so say something even if nothing is new
 function applyHealth(days) {
   const from = editableFrom(), t = todayStr(), added = [];
   for (const h of days) {
@@ -2539,7 +2541,14 @@ function applyHealth(days) {
   }
   for (const d of Object.keys(healthSeen)) if (d < from) delete healthSeen[d];
   writeJSON('habit-tracker:health-seen', healthSeen);
-  if (!added.length) return;
+  const asked = healthAsked; healthAsked = false;
+  if (!added.length) {
+    if (asked) {
+      const last = days.filter(h => h && h.date <= t).sort((a, b) => a.date < b.date ? 1 : -1)[0];
+      toast('⌚ Apple Health checked: nothing new to add.' + (last ? `\nLatest workout in your sheet: ${last.date}` : '\nNo workouts in your sheet yet.'));
+    }
+    return;
+  }
   saveDrafts();
   renderCurrent();
   const day = ds => ds === t ? 'Today' : parseYmd(ds).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
@@ -2548,6 +2557,7 @@ function applyHealth(days) {
 }
 $('healthBtn').addEventListener('click', () => {
   if (!sheetUrl) { toast('Connect your Google Sheet in ⚙︎ first.'); return; }
+  healthAsked = true;
   location.href = 'shortcuts://run-shortcut?name=' + encodeURIComponent(SHORTCUT_NAME);
   // When you come back, the app syncs and pulls in the workouts
 });

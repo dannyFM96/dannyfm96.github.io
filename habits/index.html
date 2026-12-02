@@ -634,6 +634,13 @@
   .rc-preview img { max-width: 100%; max-height: 100%; min-height: 0; object-fit: contain; border-radius: 18px; align-self: center; }
   .rc-preview p { margin: 0; color: var(--muted); font-size: 14px; }
 
+  /* Run map in the day details */
+  .run-map { height: 230px; border-radius: 16px; overflow: hidden; margin: 0 0 6px; background: #20232f; border: 1px solid var(--line); }
+  .run-map.loading { display: grid; place-items: center; color: var(--muted); font-size: 13px; }
+  .run-meta { color: var(--muted); font-size: 13px; font-weight: 600; text-align: center; margin: 0 0 14px; }
+  .run-map .leaflet-control-attribution { background: rgba(13,27,36,.6); color: #8d92a3; font-size: 9px; }
+  .run-map .leaflet-control-attribution a { color: #a5abbd; }
+
   /* Small, quiet "Edit this day" link under the day details */
   .day-edit-link { display: block; margin: 14px auto 0; border: 0; background: none; padding: 6px 10px;
     color: var(--muted); opacity: .7; font-size: 12.5px; font-weight: 600; }
@@ -946,7 +953,7 @@ function pageScrollTo(y, smooth) {
   if (sc) sc.scrollTo({ top: y, behavior: smooth ? 'smooth' : 'auto' });
 }
 // Bump this with every update so you can check which version your phone has loaded (⚙︎ menu)
-const APP_VERSION = '2 Dec 2026, 4:55 pm';
+const APP_VERSION = '2 Dec 2026, 5:10 pm';
 /* ---------- Storage ---------- */
 const KEY_DATA = 'habit-tracker:entries';
 const KEY_DIRTY = 'habit-tracker:dirty';
@@ -1994,6 +2001,81 @@ function healthItems(ds, item) {
   const sl = h.sleep > 0 ? `${Math.floor(h.sleep / 60)}h ${String(Math.round(h.sleep % 60)).padStart(2, '0')}m` : 'No data';
   return `<div class="day-list">${item('👣', 'Steps', steps, h.steps > 0)}${item('😴', 'Sleep', sl, h.sleep > 0)}</div>`;
 }
+/* ---------- Run maps ----------
+   The sheet keeps a slimmed GPS route for each run synced from Apple Health. Opening a day asks
+   the sheet for that day's routes (kept on the phone afterwards) and draws them with Leaflet. */
+let routeCache = readJSON('habit-tracker:routes', {});
+function decodePolyline(str) {
+  const pts = []; let i = 0, lat = 0, lon = 0;
+  const next = () => { let b, shift = 0, res = 0; do { b = str.charCodeAt(i++) - 63; res |= (b & 0x1f) << shift; shift += 5; } while (b >= 0x20); return res & 1 ? ~(res >> 1) : res >> 1; };
+  while (i < str.length) { lat += next(); lon += next(); pts.push([lat / 1e5, lon / 1e5]); }
+  return pts;
+}
+let leafletReady = null;
+function loadLeaflet() {
+  if (window.L) return Promise.resolve();
+  if (leafletReady) return leafletReady;
+  leafletReady = new Promise((res, rej) => {
+    const css = document.createElement('link');
+    css.rel = 'stylesheet'; css.href = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
+    document.head.appendChild(css);
+    const js = document.createElement('script');
+    js.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
+    js.onload = res; js.onerror = () => { leafletReady = null; rej(new Error('map failed to load')); };
+    document.head.appendChild(js);
+  });
+  return leafletReady;
+}
+const fmtDur = s => { const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), sec = Math.round(s % 60);
+  return h ? `${h}:${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}` : `${m}:${String(sec).padStart(2, '0')}`; };
+async function showRunRoutes(ds) {
+  const box = $('runRoutes');
+  if (!box) return;
+  let routes = routeCache[ds];
+  if (!routes && sheetUrl && navigator.onLine) {
+    box.innerHTML = '<div class="run-map loading">Loading map…</div>';
+    try {
+      const res = await fetch(`${sheetUrl}${sheetUrl.includes('?') ? '&' : '?'}route=${ds}`, { redirect: 'follow' });
+      const data = await res.json();
+      if (data.ok && Array.isArray(data.routes)) {
+        routes = data.routes;
+        if (routes.length || ds < todayStr()) {   // today's may not be synced yet, so don't remember "none"
+          routeCache[ds] = routes;
+          const keys = Object.keys(routeCache).sort();
+          while (keys.length > 120) delete routeCache[keys.shift()];   // keep the most recent 120 days
+          writeJSON('habit-tracker:routes', routeCache);
+        }
+      }
+    } catch (err) { /* offline or old script: just no map */ }
+  }
+  if ($('runRoutes') !== box) return;   // day sheet changed while loading
+  if (!routes || !routes.length) { box.innerHTML = ''; return; }
+  box.innerHTML = routes.map((r, i) => {
+    const pace = r.km > 0 && r.duration ? fmtDur(r.duration / r.km) : '';
+    const bits = [r.start, r.km ? `${fmt(r.km)} km` : '', r.duration ? fmtDur(r.duration) : '', pace && `${pace} /km`, r.avgHR ? `❤️ ${r.avgHR} avg` : ''].filter(Boolean);
+    return `<div class="run-map" id="runMap${i}"></div><div class="run-meta">${bits.join(' · ')}</div>`;
+  }).join('');
+  try { await loadLeaflet(); } catch (err) {
+    box.querySelectorAll('.run-map').forEach(m => { m.classList.add('loading'); m.textContent = 'Map needs an internet connection.'; });
+    return;
+  }
+  routes.forEach((r, i) => {
+    const el = $(`runMap${i}`);
+    if (!el) return;
+    const pts = decodePolyline(r.line);
+    if (pts.length < 2) return;
+    const map = L.map(el, { zoomControl: false, attributionControl: true, scrollWheelZoom: false });
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+      maxZoom: 19, subdomains: 'abcd',
+      attribution: '© OpenStreetMap © CARTO',
+    }).addTo(map);
+    L.polyline(pts, { color: '#33ccff', weight: 4, opacity: .95, lineJoin: 'round' }).addTo(map);
+    L.circleMarker(pts[0], { radius: 6, color: '#0d1b24', weight: 2, fillColor: '#40c057', fillOpacity: 1 }).addTo(map);
+    L.circleMarker(pts[pts.length - 1], { radius: 6, color: '#0d1b24', weight: 2, fillColor: '#ff6b6b', fillOpacity: 1 }).addTo(map);
+    const fit = () => { map.invalidateSize(); map.fitBounds(L.latLngBounds(pts), { padding: [18, 18] }); };
+    fit(); setTimeout(fit, 350);   // again once the sheet has finished sliding up
+  });
+}
 function showDay(ds) {
   const e = getEntry(ds);
   const d = parseYmd(ds);
@@ -2013,6 +2095,7 @@ function showDay(ds) {
       ${item('👟', 'Run', e.run ? `${e.km ? fmt(e.km) + ' km' : 'Yes'}` : 'No run', e.run)}
       ${item('🏋️', 'Gym', e.gym ? 'Yes' : 'No', e.gym)}
     </div>
+    ${e.run ? '<div id="runRoutes"></div>' : ''}
     <div class="day-list">
       ${item(drinkEmoji(e.drinks), 'Standard drinks', e.drinks ? fmt(e.drinks) : 'None', e.drinks > 0)}
     </div>
@@ -2023,6 +2106,7 @@ function showDay(ds) {
     </div>
     ${canEdit ? '<button class="day-edit-link" id="dayEdit">Edit this day</button>' : ''}`;
   $('dayOverlay').classList.add('open');
+  if (e.run) showRunRoutes(ds);
   $('dayClose').addEventListener('click', () => $('dayOverlay').classList.remove('open'));
   if (canEdit) $('dayEdit').addEventListener('click', () => {
     $('dayOverlay').classList.remove('open');

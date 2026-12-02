@@ -942,7 +942,7 @@ function pageScrollTo(y, smooth) {
   if (sc) sc.scrollTo({ top: y, behavior: smooth ? 'smooth' : 'auto' });
 }
 // Bump this with every update so you can check which version your phone has loaded (⚙︎ menu)
-const APP_VERSION = '2 Dec 2026, 4:45 pm';
+const APP_VERSION = '2 Dec 2026, 4:35 pm';
 /* ---------- Storage ---------- */
 const KEY_DATA = 'habit-tracker:entries';
 const KEY_DIRTY = 'habit-tracker:dirty';
@@ -1705,11 +1705,13 @@ function settleViewport() {
     if (window.scrollY || document.documentElement.scrollTop || document.body.scrollTop) {
       window.scrollTo(0, 0); document.documentElement.scrollTop = 0; document.body.scrollTop = 0;
     }
+    // iOS can come back with a stale layout that leaves the tab bar raised; make it lay out again
     const nav = document.querySelector('nav');
-    nav.style.transform = 'translateZ(0)';
-    requestAnimationFrame(() => { nav.style.transform = ''; });
+    nav.style.display = 'none'; void nav.offsetHeight; nav.style.display = '';
+    document.documentElement.style.height = window.innerHeight + 'px';
+    requestAnimationFrame(() => { document.documentElement.style.height = ''; });
   };
-  fix(); setTimeout(fix, 150); setTimeout(fix, 500);
+  fix(); setTimeout(fix, 150); setTimeout(fix, 500); setTimeout(fix, 1200);
 }
 window.addEventListener('focus', settleViewport);
 window.addEventListener('pageshow', settleViewport);
@@ -2633,11 +2635,14 @@ function applyHealth(days) {
   for (const h of days) {
     if (!h || h.date < from || h.date > t) continue;
     const sig = `${+!!h.run}|${num(h.km)}|${+!!h.gym}`;
-    if (healthSeen[h.date] === sig) continue;          // already brought in this version of the day
-    healthSeen[h.date] = sig;
     const cur = formGet(h.date);
     const next = { run: !!(cur.run || h.run), km: h.run && num(h.km) ? num(h.km) : num(cur.km), gym: !!(cur.gym || h.gym) };
-    if (next.run === !!cur.run && next.km === num(cur.km) && next.gym === !!cur.gym) continue;   // nothing new
+    const same = next.run === !!cur.run && next.km === num(cur.km) && next.gym === !!cur.gym;
+    // Already offered and you've since submitted or changed it yourself: leave your version alone.
+    // A day with nothing entered at all always gets it (e.g. if a draft was cancelled).
+    const reviewed = healthSeen[h.date] === sig && (isSubmitted(h.date) || drafts[h.date]);
+    healthSeen[h.date] = sig;
+    if (same || reviewed) continue;
     drafts[h.date] = { drinks: num(cur.drinks), ...next };
     added.push(h);
   }
@@ -2647,7 +2652,10 @@ function applyHealth(days) {
   if (!added.length) {
     if (asked) {
       const last = days.filter(h => h && h.date <= t).sort((a, b) => a.date < b.date ? 1 : -1)[0];
-      toast('⌚ Apple Health checked: nothing new to add.' + (last ? `\nLatest workout in your sheet: ${last.date}` : '\nNo workouts in your sheet yet.'));
+      const nDaily = Object.keys(healthDaily).length;
+      toast('⌚ Apple Health checked: nothing new to add.'
+        + (last ? `\nLatest workout: ${last.date} (already in the app)` : '\nNo workouts in your sheet yet.')
+        + `\nSteps/sleep: ${nDaily ? nDaily + ' days received' : 'none received yet'}`);
     }
     return;
   }

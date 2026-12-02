@@ -953,7 +953,7 @@ function pageScrollTo(y, smooth) {
   if (sc) sc.scrollTo({ top: y, behavior: smooth ? 'smooth' : 'auto' });
 }
 // Bump this with every update so you can check which version your phone has loaded (⚙︎ menu)
-const APP_VERSION = '2 Dec 2026, 5:02 pm';
+const APP_VERSION = '2 Dec 2026, 5:08 pm';
 /* ---------- Storage ---------- */
 const KEY_DATA = 'habit-tracker:entries';
 const KEY_DIRTY = 'habit-tracker:dirty';
@@ -2031,12 +2031,14 @@ const fmtDur = s => { const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 
 async function showRunRoutes(ds) {
   const box = $('runRoutes');
   if (!box) return;
-  let routes = routeCache[ds];
+  let routes = routeCache[ds], problem = '';
   if (!routes && sheetUrl && navigator.onLine) {
     box.innerHTML = '<div class="run-map loading">Loading map…</div>';
     try {
       const res = await fetch(`${sheetUrl}${sheetUrl.includes('?') ? '&' : '?'}route=${ds}`, { redirect: 'follow' });
       const data = await res.json();
+      if (!data.ok) problem = 'Your sheet returned an error: ' + (data.error || 'unknown');
+      else if (!Array.isArray(data.routes)) problem = 'Your sheet isn\'t sending maps yet. Update the Apps Script and deploy a new version.';
       if (data.ok && Array.isArray(data.routes)) {
         routes = data.routes;
         if (routes.length || ds < todayStr()) {   // today's may not be synced yet, so don't remember "none"
@@ -2046,10 +2048,14 @@ async function showRunRoutes(ds) {
           writeJSON('habit-tracker:routes', routeCache);
         }
       }
-    } catch (err) { /* offline or old script: just no map */ }
+    } catch (err) { problem = 'Couldn\'t reach your sheet for the map.'; }
   }
   if ($('runRoutes') !== box) return;   // day sheet changed while loading
-  if (!routes || !routes.length) { box.innerHTML = ''; return; }
+  if (!routes || !routes.length) {
+    const msg = problem || (routes ? 'No GPS route synced for this run.' : '');
+    box.innerHTML = msg ? `<p class="run-meta">🗺️ ${msg}</p>` : '';
+    return;
+  }
   box.innerHTML = routes.map((r, i) => {
     const pace = r.km > 0 && r.duration ? fmtDur(r.duration / r.km) : '';
     const bits = [r.start, r.km ? `${fmt(r.km)} km` : '', r.duration ? fmtDur(r.duration) : '', pace && `${pace} /km`, r.avgHR ? `❤️ ${r.avgHR} avg` : ''].filter(Boolean);

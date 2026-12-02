@@ -591,8 +591,10 @@
   #cal .day { gap: 1px; }
   #cal .day .emo-top { min-height: 0; line-height: 1.1; }
   /* Run line with its distance tucked straight underneath */
-  #cal .run-block { display: flex; flex-direction: column; align-items: center; width: 100%; }
-  #cal .run-block .km-tag { margin-top: 0; font-size: clamp(6.5px, 1.75cqw, 9.5px); line-height: 1.05; }
+  #cal .run-row { margin-bottom: .68em; }   /* room for the distance */
+  #cal .run-stack { position: relative; display: inline-block; }
+  #cal .km-under { position: absolute; top: 100%; left: 0; margin-top: .08em; font-size: .62em; font-weight: 700;
+    line-height: 1; white-space: nowrap; color: #0d1b24; opacity: .8; }
   .day .xp-tag { font-family: var(--round); font-weight: 900; line-height: 1; font-size: .7em; letter-spacing: -.02em;
     color: #ffd43b; text-shadow: 0 0 1px rgba(13,27,36,.85), 0 .5px 1.5px rgba(13,27,36,.45); }
   .day .xp-tag small { font-size: .72em; font-weight: 800; margin-left: .08em; }
@@ -885,7 +887,7 @@ function pageScrollTo(y, smooth) {
   if (sc) sc.scrollTo({ top: y, behavior: smooth ? 'smooth' : 'auto' });
 }
 // Bump this with every update so you can check which version your phone has loaded (⚙︎ menu)
-const APP_VERSION = '2 Dec 2026, 11:18 am';
+const APP_VERSION = '2 Dec 2026, 11:28 am';
 /* ---------- Storage ---------- */
 const KEY_DATA = 'habit-tracker:entries';
 const KEY_DIRTY = 'habit-tracker:dirty';
@@ -1240,7 +1242,9 @@ function emojisFor(e, xp) {
   }
   // One line each for Running and Gym, with the XP that level earned (shrunk to fit if needed)
   const r = k => Math.round(xp[k] || 0);
-  return (e.run ? `<span class="run-block">${row('👟', r('run'))}${km}</span>` : '')
+  // Run: distance sits right under the shoe, XP beside them
+  const runKm = e.run && e.km > 0 ? `<span class="km-under">${fmt(e.km)} km</span>` : '';
+  return (e.run ? `<span class="emo-top run-row"><span class="run-stack"><span class="emo">👟</span>${runKm}</span>${tag(r('run'))}</span>` : '')
     + (e.gym ? row('🏋️', r('gym')) : '')
     + drinks;
 }

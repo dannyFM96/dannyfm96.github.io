@@ -921,11 +921,11 @@
     <div class="key">
       <div><span class="k-big">👟</span>Run</div>
       <div><span class="k-big">🏋️</span>Gym</div>
-      <div><span>🍺</span>Drinks that day (pill at the bottom)</div>
+      <div><span>🍺</span>Standard drinks</div>
       <div><span style="display:inline-block;width:14px;height:14px;border-radius:4px;background:#33ccff"></span>Run or gym day</div>
     </div>
     <p>Run and gym show under the date, with your km. Drinks show as a small 🍺 pill at the bottom of the day, with how many you had.</p>
-    <p><b>Dot</b> beside each week = your week score, from red (1) to green (10). Tap a dot to see how it was worked out. A ringed dot means the week is still in progress.</p>
+    <p><b>Dot</b> beside each week = your week score, from red (1) to green (10): exercise 4, alcohol 2, steps 2 and sleep 2. Tap a dot to see how it was worked out. A ringed dot means the week is still in progress.</p>
     <div class="key-scale" id="keyScale"></div>
 
     <div class="btns">
@@ -942,7 +942,7 @@ function pageScrollTo(y, smooth) {
   if (sc) sc.scrollTo({ top: y, behavior: smooth ? 'smooth' : 'auto' });
 }
 // Bump this with every update so you can check which version your phone has loaded (⚙︎ menu)
-const APP_VERSION = '2 Dec 2026, 4:20 pm';
+const APP_VERSION = '2 Dec 2026, 4:45 pm';
 /* ---------- Storage ---------- */
 const KEY_DATA = 'habit-tracker:entries';
 const KEY_DIRTY = 'habit-tracker:dirty';
@@ -2071,7 +2071,10 @@ $('nextMonth').addEventListener('click', () => { calMonth = new Date(calMonth.ge
    Each part scores 0 (worst) → 1 (perfect). Weighted total × 10 = week score.
    Tweak the numbers in WEEK_RULES to change how weeks are judged. */
 const WEEK_RULES = {
-  weights: { exercise: 0.70, alcohol: 0.30 },
+  weights: { exercise: 0.40, alcohol: 0.20, steps: 0.20, sleep: 0.20 },   // points out of 10: 4 / 2 / 2 / 2
+  stepsPerfect: 10000,      // steps a day for full marks (0 steps = 0)
+  sleepPerfect: 480,        // minutes of sleep a night for full marks (0 = 0)
+  sleepFillDays: 30,        // a night with no sleep data counts as your average over this many days before
   exerciseTarget: 5,        // runs + gym sessions for a perfect score
   exerciseMaxCredit: 7,     // sessions above target (up to this many) earn bonus that can offset other areas
   exerciseBonusRate: 0.5,   // each extra session counts as half a session
@@ -2084,6 +2087,18 @@ const WEEK_RULES = {
 const clamp01 = x => Math.max(0, Math.min(1, x));
 const lerpDown = (v, good, bad) => clamp01(1 - (v - good) / (bad - good)); // 1 at good, 0 at bad
 
+// Apple Health daily numbers (steps and sleep minutes), from healthDaily
+const stepsOn = ds => { const h = healthDaily[ds]; return h && h.steps > 0 ? h.steps : null; };
+const sleepOn = ds => { const h = healthDaily[ds]; return h && h.sleep > 0 ? h.sleep : null; };
+const sleepAvgCache = {};
+function sleepAvgBefore(ds) {   // average sleep over the month before ds (nights with data only)
+  if (ds in sleepAvgCache) return sleepAvgCache[ds];
+  let sum = 0, n = 0;
+  for (let i = 1; i <= WEEK_RULES.sleepFillDays; i++) { const v = sleepOn(ymd(addDays(parseYmd(ds), -i))); if (v) { sum += v; n++; } }
+  return (sleepAvgCache[ds] = n ? sum / n : null);
+}
+const fmtSleep = m => `${Math.floor(m / 60)}h ${String(Math.round(m % 60)).padStart(2, '0')}m`;
+
 function weekScore(monday) {
   const R = WEEK_RULES;
   const t = todayStr();
@@ -2092,10 +2107,18 @@ function weekScore(monday) {
   if (!first || mondayStr > t || ymd(addDays(monday, 6)) < first) return null;
 
   let sessions = 0, weekdayDrinkDays = 0, weekendDrinks = 0, weekdayDrinks = 0, meals = 0, elapsed = 0;
+  let stepScore = 0, stepDays = 0, stepSum = 0, sleepScore = 0, sleepNights = 0, sleepSum = 0, sleepEst = 0;
   for (let i = 0; i < 7; i++) {
     const d = addDays(monday, i), ds = ymd(d);
     if (ds > t) break;
     elapsed++;
+    // Steps: finished days only (today's count is still going up)
+    const st = ds < t ? stepsOn(ds) : null;
+    if (st != null) { stepDays++; stepSum += st; stepScore += clamp01(st / R.stepsPerfect); }
+    // Sleep: the night before this day; no data → your recent average
+    let sl = sleepOn(ds);
+    if (sl == null) { sl = sleepAvgBefore(ds); if (sl != null) sleepEst++; }
+    if (sl != null) { sleepNights++; sleepSum += sl; sleepScore += clamp01(sl / R.sleepPerfect); }
     const e = getEntry(ds);
     sessions += (e.run ? 1 : 0) + (e.gym ? 1 : 0);
     if (R.weekendDays.includes(d.getDay())) weekendDrinks += e.drinks || 0;
@@ -2114,15 +2137,22 @@ function weekScore(monday) {
   const weekend = lerpDown(weekendDrinks, R.weekendDrinksPerfect, R.weekendDrinksWorst);
   const alcohol = (weeknight + weekend) / 2;
 
+  const steps = stepDays ? stepScore / stepDays : null;      // null = no Apple Health data that week
+  const sleep = sleepNights ? sleepScore / sleepNights : null;
+
+  // Points out of 10 (exercise 4, alcohol 2, steps 2, sleep 2). Areas with no data are left out
+  // and the rest scaled up to 10. Lowest shown score is 1.
   const W = R.weights;
-  const total = Math.min(1, exercise * W.exercise + alcohol * W.alcohol);
-  // Points out of 10 (exercise 7, alcohol 3). Lowest shown score is 1.
+  const parts = [[exercise, W.exercise], [alcohol, W.alcohol], [steps, W.steps], [sleep, W.sleep]].filter(([v]) => v != null);
+  const total = Math.min(1, parts.reduce((a, [v, w]) => a + v * w, 0) / parts.reduce((a, [, w]) => a + w, 0));
   const score = Math.max(1, Math.min(10, Math.round(10 * total)));
 
   return {
     score, inProgress, elapsed,
-    parts: { exercise, alcohol, weeknight, weekend },
-    raw: { sessions, weekdayDrinkDays, weekdayDrinks, weekendDrinks, meals },
+    parts: { exercise, alcohol, weeknight, weekend, steps, sleep },
+    raw: { sessions, weekdayDrinkDays, weekdayDrinks, weekendDrinks, meals,
+      stepsAvg: stepDays ? stepSum / stepDays : null, stepDays,
+      sleepAvg: sleepNights ? sleepSum / sleepNights : null, sleepNights, sleepEst },
   };
 }
 
@@ -2136,6 +2166,7 @@ function showWeek(monday) {
   const plural = (n, one, many) => `${fmt(n)} ${n === 1 ? one : many}`;
   // Points for each area (out of its share of 10); extra exercise shows as a bonus
   const pts = (part, weight) => {
+    if (part == null) return `<span class="pts-of">No data</span>`;
     const max = weight * 10, got = Math.min(part, 1) * max, bonus = Math.max(0, part - 1) * max;
     const col = ratingColour(1 + Math.round(9 * Math.min(part, 1)));
     return `<span class="pts" style="color:${col}">${fmt(got)}</span><span class="pts-of"> / ${fmt(max)}</span>`
@@ -2156,7 +2187,10 @@ function showWeek(monday) {
     <div class="day-list">
       ${item('🏃', 'Exercise', plural(r.sessions, 'session', 'sessions'), p.exercise, W.exercise)}
       ${item(drinkEmoji(drinks), 'Alcohol', plural(drinks, 'drink', 'drinks'), p.alcohol, W.alcohol)}
+      ${item('👣', 'Steps', r.stepsAvg != null ? `${Math.round(r.stepsAvg).toLocaleString()} a day on average` : 'No Apple Health data', p.steps, W.steps)}
+      ${item('😴', 'Sleep', r.sleepAvg != null ? `${fmtSleep(r.sleepAvg)} a night on average${r.sleepEst ? ` · ${r.sleepEst} ${r.sleepEst === 1 ? 'night' : 'nights'} estimated` : ''}` : 'No Apple Health data', p.sleep, W.sleep)}
     </div>
+    ${p.steps == null || p.sleep == null ? '<p class="day-note">Areas with no data are left out, and the rest is scaled up to 10.</p>' : ''}
     <div class="btns"><button class="btn" id="weekClose">Done</button></div>`;
   $('weekOverlay').classList.add('open');
   $('weekClose').addEventListener('click', () => $('weekOverlay').classList.remove('open'));
@@ -2299,6 +2333,20 @@ function drawTrends(weeks) {
     colour: '#4dabf7',
     tip: `Week of ${fmtD(w.monday)}<br><b>${fmt(w.km)} km</b> · ${w.runs} run${w.runs === 1 ? '' : 's'}`,
   })), { type: 'bar', max: maxKm, ticks: [0, maxKm / 2, maxKm], aria: 'Kilometres run per week' });
+
+  // Apple Health: green/purple bars, a weekly average that reaches the target is full colour
+  if ($('chartSteps')) drawChart($('chartSteps'), weeks.map(w => ({
+    monday: w.monday,
+    value: w.steps != null ? w.steps / 1000 : null,
+    colour: w.steps >= WEEK_RULES.stepsPerfect ? '#51cf66' : '#2f9e44',
+    tip: w.steps != null ? `Week of ${fmtD(w.monday)}<br><b>${Math.round(w.steps).toLocaleString()}</b> steps a day` : `Week of ${fmtD(w.monday)}<br>No data`,
+  })), { type: 'bar', max: Math.max(15, niceMax(Math.max(...weeks.map(w => (w.steps || 0) / 1000)))), ticks: [0, 5, 10, 15], aria: 'Average steps a day per week' });
+  if ($('chartSleep')) drawChart($('chartSleep'), weeks.map(w => ({
+    monday: w.monday,
+    value: w.sleep != null ? w.sleep / 60 : null,
+    colour: w.sleep >= WEEK_RULES.sleepPerfect ? '#b197fc' : '#7950f2',
+    tip: w.sleep != null ? `Week of ${fmtD(w.monday)}<br><b>${fmtSleep(w.sleep)}</b> a night · ${w.sleepN} ${w.sleepN === 1 ? 'night' : 'nights'}` : `Week of ${fmtD(w.monday)}<br>No data`,
+  })), { type: 'bar', max: 10, ticks: [0, 4, 8], aria: 'Average sleep a night per week' });
 }
 
 let resizeTimer;
@@ -2349,11 +2397,47 @@ function renderStats() {
     if (mon.getFullYear() !== statsYear && ymd(addDays(mon, 6)).slice(0, 4) !== String(statsYear)) continue;
     const ws = weekScore(mon);
     if (ws && !ws.inProgress) { weekSum += ws.score; weekCount++; bestWeek = Math.max(bestWeek, ws.score); }
-    let wkKm = 0, wkRuns = 0;
-    for (let i = 0; i < 7; i++) { const e = getEntry(ymd(addDays(mon, i))); if (e.run) { wkKm += e.km || 0; wkRuns++; } }
-    weeksData.push({ monday: new Date(mon), ws, km: wkKm, runs: wkRuns });
+    let wkKm = 0, wkRuns = 0, wkSt = 0, wkStN = 0, wkSl = 0, wkSlN = 0;
+    for (let i = 0; i < 7; i++) {
+      const ds = ymd(addDays(mon, i)), e = getEntry(ds);
+      if (e.run) { wkKm += e.km || 0; wkRuns++; }
+      const st = ds < t ? stepsOn(ds) : null, sl = ds <= t ? sleepOn(ds) : null;
+      if (st) { wkSt += st; wkStN++; }
+      if (sl) { wkSl += sl; wkSlN++; }
+    }
+    weeksData.push({ monday: new Date(mon), ws, km: wkKm, runs: wkRuns,
+      steps: wkStN ? wkSt / wkStN : null, sleep: wkSlN ? wkSl / wkSlN : null, sleepN: wkSlN });
   }
   const weekAvg = weekCount ? weekSum / weekCount : 0;
+
+  const stat = (v, k) => `<div class="stat"><div class="v">${v}</div><div class="k">${k}</div></div>`;
+  // Steps and sleep (Apple Health) for the year; today's steps aren't finished so they're left out
+  let stDays = 0, stSum = 0, stBest = 0, stBestDay = '', st10k = 0, slN = 0, slSum = 0, sl8 = 0, slShort = Infinity;
+  for (let d = parseYmd(yearStart); ymd(d) <= endStr; d = addDays(d, 1)) {
+    const ds = ymd(d), st = ds < t ? stepsOn(ds) : null, sl = sleepOn(ds);
+    if (st) { stDays++; stSum += st; if (st > stBest) { stBest = st; stBestDay = ds; } if (st >= WEEK_RULES.stepsPerfect) st10k++; }
+    if (sl) { slN++; slSum += sl; if (sl >= WEEK_RULES.sleepPerfect) sl8++; slShort = Math.min(slShort, sl); }
+  }
+  const fmtDay = ds => parseYmd(ds).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+  const healthCards = (stDays ? `
+    <div class="card">
+      <h2>👣 Steps</h2>
+      <div class="grid">
+        ${stat(Math.round(stSum / stDays).toLocaleString(), 'average a day')}
+        ${stat(st10k, `days with 10,000+ · ${Math.round(100 * st10k / stDays)}%`)}
+        ${stat(Math.round(stBest).toLocaleString(), `best day · ${fmtDay(stBestDay)}`)}
+        ${stat(Math.round(stSum).toLocaleString(), 'total steps')}
+      </div>
+    </div>` : '') + (slN ? `
+    <div class="card">
+      <h2>😴 Sleep</h2>
+      <div class="grid">
+        ${stat(fmtSleep(slSum / slN), 'average a night')}
+        ${stat(sl8, `nights with 8h+ · ${Math.round(100 * sl8 / slN)}%`)}
+        ${stat(fmtSleep(slShort), 'shortest night')}
+        ${stat(slN, 'nights tracked')}
+      </div>
+    </div>` : '');
 
   // Current alcohol-free streak (counting back from today, not before first entry)
   let afNow = 0;
@@ -2364,7 +2448,6 @@ function renderStats() {
     }
   }
 
-  const stat = (v, k) => `<div class="stat"><div class="v">${v}</div><div class="k">${k}</div></div>`;
   const rows = Object.keys(months).map(Number).sort((a, b) => a - b).map(mo => {
     const M = months[mo];
     return `<tr><td>${MON_SHORT[mo]}</td><td>${fmt(M.km)}<span class="unit">km</span></td><td>${M.runs}</td><td>${M.gym}</td></tr>`;
@@ -2388,6 +2471,8 @@ function renderStats() {
       <div class="chart" id="chartScore"></div>
       <div class="chart-title">Km per week <span>tap a bar</span></div>
       <div class="chart" id="chartKm"></div>
+      ${stDays ? '<div class="chart-title">Steps a day (thousands) <span>weekly average</span></div><div class="chart" id="chartSteps"></div>' : ''}
+      ${slN ? '<div class="chart-title">Sleep a night (hours) <span>weekly average</span></div><div class="chart" id="chartSleep"></div>' : ''}
     </div>
     <div class="card">
       <h2>👟 Running</h2>
@@ -2405,6 +2490,7 @@ function renderStats() {
         ${stat(fmt(gym / weeks), 'average per week')}
       </div>
     </div>
+    ${healthCards}
     <div class="card">
       <h2>By month</h2>
       <table>
@@ -2502,7 +2588,11 @@ async function sync(pull) {
         }
       }
       if (changed) { saveLocal(); renderCurrent(); }
-      if (data.daily && typeof data.daily === 'object') { healthDaily = data.daily; writeJSON('habit-tracker:health-daily', healthDaily); }
+      if (data.daily && typeof data.daily === 'object' && JSON.stringify(data.daily) !== JSON.stringify(healthDaily)) {
+        healthDaily = data.daily; writeJSON('habit-tracker:health-daily', healthDaily);
+        for (const k of Object.keys(sleepAvgCache)) delete sleepAvgCache[k];
+        renderCurrent();
+      }
       if (Array.isArray(data.health)) applyHealth(data.health);
       else if (healthAsked) { healthAsked = false; toast('⌚ Your sheet isn\'t sending Apple Health data yet.\nUpdate the Apps Script and deploy a new version.'); }
     }

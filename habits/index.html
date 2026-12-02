@@ -953,7 +953,7 @@ function pageScrollTo(y, smooth) {
   if (sc) sc.scrollTo({ top: y, behavior: smooth ? 'smooth' : 'auto' });
 }
 // Bump this with every update so you can check which version your phone has loaded (⚙︎ menu)
-const APP_VERSION = '2 Dec 2026, 5:50 pm';
+const APP_VERSION = '2 Dec 2026, 5:58 pm';
 /* ---------- Storage ---------- */
 const KEY_DATA = 'habit-tracker:entries';
 const KEY_DIRTY = 'habit-tracker:dirty';
@@ -1892,15 +1892,12 @@ async function drawRecap(r) {
   // Left column: run tile (with map), pace and heart rate, gym tile
   const LX = 30, LW = 330;
   let y = 108;
-  const runH = 196, done = !!e.run;
+  const runH = 160, done = !!e.run;
   rr(LX, y, LW, runH, 24, done ? '#33CCFF' : '#262938');
   x.globalAlpha = done ? 1 : 0.45; text('👟', LX + 18, y + 50, F(400, 36), '#000'); x.globalAlpha = 1;
   text('Run', LX + 18, y + runH - 62, F(800, 17), done ? '#0d1b24' : '#6f7389');
   text(done ? (e.km ? `${fmt(e.km)} km` : 'Done') : 'No run', LX + 18, y + runH - 24, F(900, 32), done ? '#0d1b24' : '#6f7389');
-  if (lines.length) {
-    const mw = 178, mh = runH - 24;
-    await drawRouteMap(x, lines, LX + LW - 12 - mw, y + 12, mw, mh, 16);
-  }
+
   y += runH;
   if (runRoutes.length) {
     const km = runRoutes.reduce((a, rt) => a + (rt.km || 0), 0), dur = runRoutes.reduce((a, rt) => a + (rt.duration || 0), 0);
@@ -2951,6 +2948,37 @@ $('keyScale').innerHTML = Array.from({ length: 10 }, (_, i) =>
   `<div style="background:${ratingColour(i + 1)}">${i + 1}</div>`).join('');
 
 $('appVersion').textContent = `Updated ${APP_VERSION}`;
+// Layout readout for chasing the tab bar bug: tap the version line in ⚙︎ to turn it on or off
+let layoutDebug = readJSON('habit-tracker:layout-debug', false);
+function renderLayoutDebug() {
+  let el = document.getElementById('layoutDebug');
+  if (!layoutDebug) { if (el) el.remove(); return; }
+  if (!el) {
+    el = document.createElement('div'); el.id = 'layoutDebug';
+    el.style.cssText = 'position:fixed;left:8px;top:calc(env(safe-area-inset-top) + 60px);z-index:99;background:rgba(0,0,0,.8);color:#7cf;font:11px/1.35 ui-monospace,Menlo,monospace;padding:6px 8px;border-radius:8px;pointer-events:none;white-space:pre';
+    document.body.appendChild(el);
+  }
+  const probe = document.createElement('div');
+  probe.style.cssText = 'position:fixed;top:0;height:env(safe-area-inset-bottom);width:1px;padding-top:env(safe-area-inset-top);visibility:hidden';
+  document.body.appendChild(probe);
+  const sab = probe.offsetHeight - parseFloat(getComputedStyle(probe).paddingTop), sat = parseFloat(getComputedStyle(probe).paddingTop);
+  probe.remove();
+  const vv = window.visualViewport || {}, nav = document.querySelector('nav').getBoundingClientRect(), sc = $('scroller').getBoundingClientRect();
+  el.textContent = [
+    `inner ${innerWidth}×${innerHeight}  (best ${vpMax[String(Math.round(innerWidth))] || '?'})`,
+    `visual ${Math.round(vv.width)}×${Math.round(vv.height)} top ${Math.round(vv.offsetTop || 0)}`,
+    `client ${document.documentElement.clientWidth}×${document.documentElement.clientHeight}`,
+    `screen ${screen.width}×${screen.height}  scrollY ${scrollY}`,
+    `safe top ${sat} bottom ${sab}`,
+    `nav ${Math.round(nav.top)}–${Math.round(nav.bottom)}  scroller ${Math.round(sc.top)}–${Math.round(sc.bottom)}`,
+    `standalone ${!!navigator.standalone}  ${new Date().toLocaleTimeString()}`,
+  ].join('\n');
+}
+$('appVersion').addEventListener('click', () => { layoutDebug = !layoutDebug; writeJSON('habit-tracker:layout-debug', layoutDebug); renderLayoutDebug(); });
+['resize', 'focus', 'pageshow'].forEach(ev => window.addEventListener(ev, () => setTimeout(renderLayoutDebug, 50)));
+document.addEventListener('visibilitychange', () => setTimeout(renderLayoutDebug, 50));
+setInterval(() => { if (layoutDebug && !document.hidden) renderLayoutDebug(); }, 1000);
+renderLayoutDebug();
 
 renderCalSettings();
 

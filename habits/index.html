@@ -883,7 +883,7 @@ function pageScrollTo(y, smooth) {
   if (sc) sc.scrollTo({ top: y, behavior: smooth ? 'smooth' : 'auto' });
 }
 // Bump this with every update so you can check which version your phone has loaded (⚙︎ menu)
-const APP_VERSION = '2 Dec 2026, 9:20 am';
+const APP_VERSION = '2 Dec 2026, 10:35 am';
 /* ---------- Storage ---------- */
 const KEY_DATA = 'habit-tracker:entries';
 const KEY_DIRTY = 'habit-tracker:dirty';
@@ -1236,11 +1236,10 @@ function emojisFor(e, xp) {
     const icons = [e.run && '👟', e.gym && '🏋️'].filter(Boolean).map(x => `<span class="emo">${x}</span>`).join('');
     return `<span class="emo-top">${icons}</span>${km}${drinks}`;
   }
-  // One line per level, each with the XP that level earned (shrunk to fit if needed)
+  // One line each for Running and Gym, with the XP that level earned (shrunk to fit if needed)
   const r = k => Math.round(xp[k] || 0);
   return (e.run ? row('👟', r('run')) + km : '')
     + (e.gym ? row('🏋️', r('gym')) : '')
-    + (r('health') ? row('❤️', r('health'), ' heart') : '')
     + drinks;
 }
 

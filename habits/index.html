@@ -591,9 +591,9 @@
   #cal .day { gap: 1px; }
   #cal .day .emo-top { min-height: 0; line-height: 1.1; }
   /* Run line with its distance tucked straight underneath */
-  #cal .run-row { margin-bottom: .68em; }   /* room for the distance */
+  #cal .run-row { margin-bottom: .55em; }   /* room for the distance */
   #cal .run-stack { position: relative; display: inline-block; }
-  #cal .km-under { position: absolute; top: 100%; left: 0; margin-top: .08em; font-size: .62em; font-weight: 700;
+  #cal .km-under { position: absolute; top: 100%; left: 0; margin-top: .1em; font-size: .5em; font-weight: 700;
     line-height: 1; white-space: nowrap; color: #0d1b24; opacity: .8; }
   .day .xp-tag { font-family: var(--round); font-weight: 900; line-height: 1; font-size: .7em; letter-spacing: -.02em;
     color: #ffd43b; text-shadow: 0 0 1px rgba(13,27,36,.85), 0 .5px 1.5px rgba(13,27,36,.45); }
@@ -887,7 +887,7 @@ function pageScrollTo(y, smooth) {
   if (sc) sc.scrollTo({ top: y, behavior: smooth ? 'smooth' : 'auto' });
 }
 // Bump this with every update so you can check which version your phone has loaded (⚙︎ menu)
-const APP_VERSION = '2 Dec 2026, 11:28 am';
+const APP_VERSION = '2 Dec 2026, 11:30 am';
 /* ---------- Storage ---------- */
 const KEY_DATA = 'habit-tracker:entries';
 const KEY_DIRTY = 'habit-tracker:dirty';

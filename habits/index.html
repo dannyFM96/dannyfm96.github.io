@@ -638,7 +638,6 @@
   .run-map { height: 230px; border-radius: 16px; overflow: hidden; margin: 0 0 6px; background: #20232f; border: 1px solid var(--line); }
   .run-map.loading { display: grid; place-items: center; color: var(--muted); font-size: 13px; }
   .run-meta { color: var(--muted); font-size: 13px; font-weight: 600; text-align: center; margin: 0 0 14px; }
-  .run-map .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(.85) contrast(.9) saturate(.5); }
   .run-map .leaflet-control-attribution { background: rgba(13,27,36,.6); color: #8d92a3; font-size: 9px; }
   .run-map .leaflet-control-attribution a { color: #a5abbd; }
 
@@ -954,7 +953,7 @@ function pageScrollTo(y, smooth) {
   if (sc) sc.scrollTo({ top: y, behavior: smooth ? 'smooth' : 'auto' });
 }
 // Bump this with every update so you can check which version your phone has loaded (⚙︎ menu)
-const APP_VERSION = '2 Dec 2026, 5:12 pm';
+const APP_VERSION = '2 Dec 2026, 5:30 pm';
 /* ---------- Storage ---------- */
 const KEY_DATA = 'habit-tracker:entries';
 const KEY_DIRTY = 'habit-tracker:dirty';
@@ -1802,6 +1801,8 @@ async function drawRecap(r) {
 
   // Run and gym tiles
   const e = r.e, tw = (440 - 56 - 14) / 2, ty = 120, th = 140;
+  let runRoutes = [];
+  if (e.run) { try { runRoutes = ((await getRoutes(r.ds)).routes || []).filter(rt => rt.line); } catch (err) {} }
   const tile = (X, emoji, label, done, value) => {
     rr(X, ty, tw, th, 26, done ? '#33CCFF' : '#262938');
     const ink = done ? '#0d1b24' : '#6f7389';
@@ -1812,10 +1813,37 @@ async function drawRecap(r) {
   tile(28, '👟', 'Run', !!e.run, e.run ? (e.km ? `${fmt(e.km)} km` : 'Done') : 'No run');
   tile(28 + tw + 14, '🏋️', 'Gym', !!e.gym, e.gym ? 'Done' : 'No gym');
 
+  // The run's route, drawn in the top-right of the run tile
+  let shift = 0;
+  if (runRoutes.length) {
+    const lines = runRoutes.map(rt => decodePolyline(rt.line)).filter(l => l.length > 1);
+    const all = lines.flat();
+    if (all.length) {
+      const box = { x: 28 + tw - 12 - 80, y: ty + 12, w: 80, h: 80 };
+      rr(box.x, box.y, box.w, box.h, 16, 'rgba(13,27,36,.14)');
+      const midLat = all.reduce((a, p) => a + p[0], 0) / all.length, k = Math.cos(midLat * Math.PI / 180);
+      const xs = all.map(p => p[1] * k), ys = all.map(p => -p[0]);
+      const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
+      const pad = 10, sc = Math.min((box.w - 2 * pad) / (maxX - minX || 1e-9), (box.h - 2 * pad) / (maxY - minY || 1e-9));
+      const ox = box.x + (box.w - (maxX - minX) * sc) / 2, oy = box.y + (box.h - (maxY - minY) * sc) / 2;
+      const P = p => [ox + (p[1] * k - minX) * sc, oy + (-p[0] - minY) * sc];
+      x.lineJoin = 'round'; x.lineCap = 'round'; x.strokeStyle = '#0d1b24'; x.lineWidth = 3;
+      lines.forEach(l => { x.beginPath(); l.forEach((p, i) => { const [a, b] = P(p); i ? x.lineTo(a, b) : x.moveTo(a, b); }); x.stroke(); });
+      const dot = (p, c) => { const [a, b] = P(p); x.beginPath(); x.arc(a, b, 4, 0, Math.PI * 2); x.fillStyle = c; x.fill(); x.lineWidth = 1.5; x.strokeStyle = '#0d1b24'; x.stroke(); };
+      dot(lines[0][0], '#40c057'); const lastL = lines[lines.length - 1]; dot(lastL[lastL.length - 1], '#ff6b6b');
+    }
+    // Pace and heart rate under the run tile
+    const km = runRoutes.reduce((a, rt) => a + (rt.km || 0), 0), dur = runRoutes.reduce((a, rt) => a + (rt.duration || 0), 0);
+    const hrDur = runRoutes.reduce((a, rt) => a + (rt.avgHR ? rt.duration : 0), 0);
+    const hr = hrDur ? Math.round(runRoutes.reduce((a, rt) => a + (rt.avgHR || 0) * (rt.avgHR ? rt.duration : 0), 0) / hrDur) : 0;
+    const bits = [km && dur ? `⏱ ${fmtDur(dur / km)} /km` : '', hr ? `❤️ ${hr} bpm` : ''].filter(Boolean);
+    if (bits.length) { text(bits.join('   '), 28 + 4, ty + th + 26, F(800, 15), '#f5f5f7'); shift = 30; }
+  }
+
   // Levels
-  text('Levels', 28, 300, F(800, 16), '#9a9db0');
-  let y = 312;
-  const rowH = 80, gap = 10;
+  text('Levels', 28, 300 + shift, F(800, 16), '#9a9db0');
+  let y = 312 + shift;
+  const rowH = shift ? 76 : 80, gap = shift ? 8 : 10;
   for (const k of keys) {
     const R = LEVEL_RULES[k], t = r.tracks[k], up = t.to > t.from, col = levelColour(t.to);
     rr(28, y, 384, rowH, 22, '#262938');
@@ -2029,12 +2057,10 @@ function loadLeaflet() {
 }
 const fmtDur = s => { const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), sec = Math.round(s % 60);
   return h ? `${h}:${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}` : `${m}:${String(sec).padStart(2, '0')}`; };
-async function showRunRoutes(ds) {
-  const box = $('runRoutes');
-  if (!box) return;
+// A day's run routes: from the phone if already fetched, otherwise from the sheet
+async function getRoutes(ds) {
   let routes = routeCache[ds], problem = '';
   if (!routes && sheetUrl && navigator.onLine) {
-    box.innerHTML = '<div class="run-map loading">Loading map…</div>';
     try {
       const res = await fetch(`${sheetUrl}${sheetUrl.includes('?') ? '&' : '?'}route=${ds}`, { redirect: 'follow' });
       const data = await res.json();
@@ -2051,6 +2077,13 @@ async function showRunRoutes(ds) {
       }
     } catch (err) { problem = 'Couldn\'t reach your sheet for the map.'; }
   }
+  return { routes, problem };
+}
+async function showRunRoutes(ds) {
+  const box = $('runRoutes');
+  if (!box) return;
+  if (!routeCache[ds]) box.innerHTML = '<div class="run-map loading">Loading map…</div>';
+  const { routes, problem } = await getRoutes(ds);
   if ($('runRoutes') !== box) return;   // day sheet changed while loading
   if (!routes || !routes.length) {
     const msg = problem || (routes ? 'No GPS route synced for this run.' : '');
@@ -2059,7 +2092,7 @@ async function showRunRoutes(ds) {
   }
   box.innerHTML = routes.map((r, i) => {
     const pace = r.km > 0 && r.duration ? fmtDur(r.duration / r.km) : '';
-    const bits = [r.start, r.km ? `${fmt(r.km)} km` : '', r.duration ? fmtDur(r.duration) : '', pace && `${pace} /km`, r.avgHR ? `❤️ ${r.avgHR} avg` : ''].filter(Boolean);
+    const bits = [r.km ? `${fmt(r.km)} km` : '', r.duration ? fmtDur(r.duration) : '', pace && `${pace} /km`, r.avgHR ? `❤️ ${r.avgHR} avg` : ''].filter(Boolean);
     return `<div class="run-map" id="runMap${i}"></div><div class="run-meta">${bits.join(' · ')}</div>`;
   }).join('');
   try { await loadLeaflet(); } catch (err) {
@@ -2072,10 +2105,10 @@ async function showRunRoutes(ds) {
     const pts = decodePolyline(r.line);
     if (pts.length < 2) return;
     const map = L.map(el, { zoomControl: false, attributionControl: true, scrollWheelZoom: false });
-    // OpenStreetMap's own tiles (no key needed), darkened in CSS to suit the app
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      maxZoom: 19, attribution: '© OpenStreetMap',
-    }).addTo(map);
+    // Esri's dark grey basemap and labels (no key needed)
+    const esri = n => `https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/${n}/MapServer/tile/{z}/{y}/{x}`;
+    L.tileLayer(esri('World_Dark_Gray_Base'), { maxNativeZoom: 16, maxZoom: 19, attribution: 'Esri, HERE, Garmin, © OpenStreetMap' }).addTo(map);
+    L.tileLayer(esri('World_Dark_Gray_Reference'), { maxNativeZoom: 16, maxZoom: 19 }).addTo(map);
     L.polyline(pts, { color: '#33ccff', weight: 4, opacity: .95, lineJoin: 'round' }).addTo(map);
     L.circleMarker(pts[0], { radius: 6, color: '#0d1b24', weight: 2, fillColor: '#40c057', fillOpacity: 1 }).addTo(map);
     L.circleMarker(pts[pts.length - 1], { radius: 6, color: '#0d1b24', weight: 2, fillColor: '#ff6b6b', fillOpacity: 1 }).addTo(map);

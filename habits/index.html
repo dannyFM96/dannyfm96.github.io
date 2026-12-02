@@ -634,6 +634,11 @@
   .rc-preview img { max-width: 100%; max-height: 100%; min-height: 0; object-fit: contain; border-radius: 18px; align-self: center; }
   .rc-preview p { margin: 0; color: var(--muted); font-size: 14px; }
 
+  /* Apple Health import */
+  .health-btn { display: block; margin: -4px auto 14px; border: 1px solid var(--line); background: var(--card); color: var(--text);
+    font-family: var(--round); font-weight: 700; font-size: 14px; padding: 8px 14px; border-radius: 999px; }
+  .health-btn:active { transform: scale(.97); }
+
   /* Sliding between tabs */
   main.sliding { will-change: transform; }
 
@@ -757,6 +762,7 @@
         <button class="jump-today" id="jumpToday" hidden>Done editing · back to today</button>
       </div>
     </div>
+    <button class="health-btn" id="healthBtn">⌚ Get workouts from Apple Health</button>
 
     <div class="card">
       <div class="row">
@@ -936,7 +942,7 @@ function pageScrollTo(y, smooth) {
   if (sc) sc.scrollTo({ top: y, behavior: smooth ? 'smooth' : 'auto' });
 }
 // Bump this with every update so you can check which version your phone has loaded (⚙︎ menu)
-const APP_VERSION = '2 Dec 2026, 2:55 pm';
+const APP_VERSION = '2 Dec 2026, 4:20 pm';
 /* ---------- Storage ---------- */
 const KEY_DATA = 'habit-tracker:entries';
 const KEY_DIRTY = 'habit-tracker:dirty';
@@ -2485,6 +2491,7 @@ async function sync(pull) {
         }
       }
       if (changed) { saveLocal(); renderCurrent(); }
+      if (Array.isArray(data.health)) applyHealth(data.health);
     }
 
     const dates = Object.keys(dirty);
@@ -2511,6 +2518,39 @@ async function sync(pull) {
     if (syncAgain) { syncAgain = false; sync(false); }
   }
 }
+
+/* ---------- Apple Health workouts ----------
+   The "Habits Sync" shortcut (Health Exporter & Shortcuts) sends the last week of workouts to the
+   sheet. Each new or changed day becomes a draft here, so you can check it and submit. */
+const SHORTCUT_NAME = 'Habits Sync';
+let healthSeen = readJSON('habit-tracker:health-seen', {});
+function applyHealth(days) {
+  const from = editableFrom(), t = todayStr(), added = [];
+  for (const h of days) {
+    if (!h || h.date < from || h.date > t) continue;
+    const sig = `${+!!h.run}|${num(h.km)}|${+!!h.gym}`;
+    if (healthSeen[h.date] === sig) continue;          // already brought in this version of the day
+    healthSeen[h.date] = sig;
+    const cur = formGet(h.date);
+    const next = { run: !!(cur.run || h.run), km: h.run && num(h.km) ? num(h.km) : num(cur.km), gym: !!(cur.gym || h.gym) };
+    if (next.run === !!cur.run && next.km === num(cur.km) && next.gym === !!cur.gym) continue;   // nothing new
+    drafts[h.date] = { drinks: num(cur.drinks), ...next };
+    added.push(h);
+  }
+  for (const d of Object.keys(healthSeen)) if (d < from) delete healthSeen[d];
+  writeJSON('habit-tracker:health-seen', healthSeen);
+  if (!added.length) return;
+  saveDrafts();
+  renderCurrent();
+  const day = ds => ds === t ? 'Today' : parseYmd(ds).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
+  toast('⌚ From Apple Health\n' + added.map(h => `${day(h.date)}: ${[h.run && `👟 ${h.km ? fmt(h.km) + ' km' : 'Run'}`, h.gym && '🏋️ Gym'].filter(Boolean).join(' · ')}`).join('\n')
+    + '\nCheck and submit.');
+}
+$('healthBtn').addEventListener('click', () => {
+  if (!sheetUrl) { toast('Connect your Google Sheet in ⚙︎ first.'); return; }
+  location.href = 'shortcuts://run-shortcut?name=' + encodeURIComponent(SHORTCUT_NAME);
+  // When you come back, the app syncs and pulls in the workouts
+});
 
 /* ---------- Settings ---------- */
 function openSettings() {

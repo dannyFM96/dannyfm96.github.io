@@ -792,18 +792,6 @@
       </div>
     </div>
 
-    <div class="card">
-      <div class="row">
-        <div class="emoji" id="drinkEmoji">🍺</div>
-        <div class="label">Standard drinks</div>
-        <div class="stepper" data-field="drinks" data-step="1">
-          <button data-d="-1" aria-label="Less">−</button>
-          <input type="number" inputmode="decimal" min="0" step="0.1" id="f-drinks">
-          <button data-d="1" aria-label="More">+</button>
-        </div>
-      </div>
-    </div>
-
     <div class="submit-bar" id="submitBar">
       <div class="sb-open" id="sbOpen">
         <button class="btn primary sb-submit" id="sbSubmit">Submit day</button>
@@ -924,7 +912,6 @@
 
     <h2 style="margin-top:24px">Calendar</h2>
     <div class="set-list">
-      <div class="set-row"><span>🍺 Show drinks</span><button class="check" id="showDrinks" aria-label="Show drinks on the calendar">✓</button></div>
       <div class="set-row"><span>✨ Show XP on calendar</span><button class="check" id="showXP" aria-label="Show XP on the calendar">✓</button></div>
     </div>
 
@@ -932,11 +919,10 @@
     <div class="key">
       <div><span class="k-big">👟</span>Run</div>
       <div><span class="k-big">🏋️</span>Gym</div>
-      <div><span>🍺</span>Standard drinks</div>
       <div><span style="display:inline-block;width:14px;height:14px;border-radius:4px;background:#33ccff"></span>Run or gym day</div>
     </div>
-    <p>Run and gym show under the date, with your km. Drinks show as a small 🍺 pill at the bottom of the day, with how many you had.</p>
-    <p><b>Dot</b> beside each week = your week score, from red (1) to green (10): exercise 4, alcohol 2, steps 2 and sleep 2. Tap a dot to see how it was worked out. A ringed dot means the week is still in progress.</p>
+    <p>Run and gym show under the date, with your km and the XP each earned.</p>
+    <p><b>Dot</b> beside each week = your week score, from red (1) to green (10): exercise 5, steps 2.5 and sleep 2.5. Tap a dot to see how it was worked out. A ringed dot means the week is still in progress.</p>
     <div class="key-scale" id="keyScale"></div>
 
     <div class="btns">
@@ -953,7 +939,7 @@ function pageScrollTo(y, smooth) {
   if (sc) sc.scrollTo({ top: y, behavior: smooth ? 'smooth' : 'auto' });
 }
 // Bump this with every update so you can check which version your phone has loaded (⚙︎ menu)
-const APP_VERSION = '2 Dec 2026, 5:58 pm';
+const APP_VERSION = '13 Dec 2026, 4:10 pm';
 /* ---------- Storage ---------- */
 const KEY_DATA = 'habit-tracker:entries';
 const KEY_DIRTY = 'habit-tracker:dirty';
@@ -998,7 +984,6 @@ function getEntry(date) { return entries[date] || blank(date); }
 function setEntry(date, patch) {
   const e = { ...getEntry(date), ...patch, date, updated: Date.now() };
   entries[date] = e;
-  if (date === viewDate) $('drinkEmoji').textContent = drinkEmoji(e.drinks);
   dirty[date] = e.updated;
   saveLocal();
   schedulePush();
@@ -1015,7 +1000,7 @@ function setEntry(date, patch) {
 /* ---------- Draft (Today page) ----------
    What you tap on the Today page is a draft until you press Submit. Drafts are kept on the
    phone (so closing the app doesn't lose them) but don't count, sync or earn XP until submitted. */
-const FORM_FIELDS = ['drinks', 'run', 'km', 'gym'];
+const FORM_FIELDS = ['run', 'km', 'gym'];   // drinks are no longer tracked (old entries keep theirs)
 let drafts = readJSON('habit-tracker:drafts', {});
 const isSubmitted = ds => !!(entries[ds] && entries[ds].updated);
 const isLocked = (ds = viewDate) => isSubmitted(ds) && !drafts[ds];
@@ -1029,7 +1014,7 @@ function setDraft(patch, ds = viewDate) {
   const next = { ...formGet(ds), ...patch };
   drafts[ds] = Object.fromEntries(FORM_FIELDS.map(f => [f, next[f] ?? (f === 'dinner' ? '' : f === 'run' || f === 'gym' ? false : 0)]));
   saveDrafts();
-  if (ds === viewDate) { $('drinkEmoji').textContent = drinkEmoji(drafts[ds].drinks); renderSubmitBar(); }
+  if (ds === viewDate) renderSubmitBar();
 }
 function startEdit(ds = viewDate) {
   if (!drafts[ds]) { drafts[ds] = Object.fromEntries(FORM_FIELDS.map(f => [f, getEntry(ds)[f] ?? (f === 'dinner' ? '' : 0)])); saveDrafts(); }
@@ -1057,7 +1042,6 @@ function renderSubmitBar() {
     const e = getEntry(viewDate), bits = [];
     if (e.run) bits.push(`👟 ${e.km ? fmt(e.km) + ' km' : 'Run'}`);
     if (e.gym) bits.push('🏋️ Gym');
-    if (calShow.drinks && e.drinks > 0) bits.push(`🍺 ${fmt(e.drinks)}`);   // nothing shown if no drinks
     if (!e.run && !e.gym) bits.unshift('Rest day');
     $('sbSummary').textContent = bits.join('  ·  ');
     const byTrack = dayXPByTrack(viewDate), lvls = computeLevels();
@@ -1097,7 +1081,7 @@ const fmt = n => String(Math.round(n * 10) / 10);
 function firstEntryDate() {
   const ds = Object.keys(entries).filter(d => {
     const e = entries[d];
-    return e.drinks || e.meals || e.run || e.gym || e.rating || e.dinner;
+    return e.updated || e.run || e.gym;
   }).sort();
   return ds[0] || null;
 }
@@ -1235,12 +1219,10 @@ function renderToday() {
   $('jumpToday').hidden = viewDate === t;
   $('tab-today').classList.toggle('editing-past', viewDate !== t);
 
-  setInput($('f-drinks'), e.drinks);
   setInput($('f-km'), e.km);
   $('f-run').classList.toggle('on', !!e.run);
   $('f-gym').classList.toggle('on', !!e.gym);
   $('kmWrap').classList.toggle('off', !e.run);
-  $('drinkEmoji').textContent = drinkEmoji(e.drinks);
   renderWeekProgress();
   renderSubmitBar();
 }
@@ -1305,7 +1287,7 @@ let calMonth = (() => { const d = new Date(); return new Date(d.getFullYear(), d
 // Run & gym under the date; tiny drink (top-left) and meal (top-right) in the corners
 function emojisFor(e, xp) {
   const km = e.run && e.km > 0 ? `<span class="km-tag">${fmt(e.km)} km</span>` : '';
-  const drinks = calShow.drinks && e.drinks > 0 ? `<span class="drink-pill">🍺 ${fmt(e.drinks)}</span>` : '';
+  const drinks = '';
   const tag = v => v ? `<span class="xp-tag">+${v}<small>XP</small></span>` : '';
   const row = (icon, v, cls = '') => `<span class="emo-top${cls}"><span class="emo">${icon}</span>${tag(v)}</span>`;
   if (!xp) {   // XP hidden: icons side by side
@@ -1324,11 +1306,10 @@ function emojisFor(e, xp) {
 // Calendar display settings (⚙︎ menu), saved on this phone
 let calShow = { drinks: true, xp: true, ...readJSON('habit-tracker:calendar-show', {}) };
 function renderCalSettings() {
-  $('showDrinks').classList.toggle('on', calShow.drinks);
   $('showXP').classList.toggle('on', calShow.xp);
 }
-['showDrinks', 'showXP'].forEach(id => $(id).addEventListener('click', () => {
-  const key = id === 'showXP' ? 'xp' : 'drinks';
+['showXP'].forEach(id => $(id).addEventListener('click', () => {
+  const key = 'xp';
   calShow[key] = !calShow[key];
   writeJSON('habit-tracker:calendar-show', calShow);
   renderCalSettings();
@@ -1415,15 +1396,12 @@ const LEVEL_RULES = {
   health: {
     icon: '❤️', name: 'Health', main: true,
     weekXP: w => tierXP(w.sessions, 5, 25),
-    week: w => w.sessions >= 4 && w.drinks <= 10 ? { xp: 40, why: '4+ sessions with 10 or fewer drinks' }
-      : w.drinks > 15 ? { xp: -60, why: 'over 15 drinks' }
+    week: w => w.sessions >= 4 ? { xp: 40, why: '4+ sessions' }
       : w.sessions <= 2 ? { xp: -60, why: '2 or fewer sessions' } : null,
-    status: w => w.drinks > 15 ? 'Over 15 drinks this week: −60 XP when it ends.'
-      : w.drinks > 10 ? `Over 10 drinks, so no bonus this week.${w.sessions <= 2 ? ` ${3 - w.sessions} more ${3 - w.sessions === 1 ? 'session avoids' : 'sessions avoid'} −60.` : ''}`
-      : w.sessions >= 4 ? 'On track for the +40 weekly bonus ✅'
+    status: w => w.sessions >= 4 ? 'On track for the +40 weekly bonus ✅'
       : `${4 - w.sessions} more ${4 - w.sessions === 1 ? 'session' : 'sessions'} for the +40 bonus${w.sessions <= 2 ? ` (reaching 3 avoids −60)` : ''}.`,
     earn: ['+25 XP per exercise session (each run and gym visit)', '+12.5 XP per session after 5 in a week'],
-    weekly: ['+40 for 4+ sessions with 10 or fewer drinks', '−60 for 0–2 sessions or over 15 drinks'],
+    weekly: ['+40 for 4+ sessions', '−60 for 0–2 sessions'],
   },
   gym: {
     icon: '🏋️', name: 'Gym',
@@ -1761,7 +1739,6 @@ function showRecap(r) {
   if (e.run) acts.push(`<span class="on">👟 Run${e.km ? ` · ${fmt(e.km)} km` : ''}</span>`);
   if (e.gym) acts.push('<span class="on">🏋️ Gym</span>');
   if (!e.run && !e.gym) acts.push('<span>😴 Rest day</span>');
-  if (e.drinks > 0) acts.push(`<span>🍺 ${fmt(e.drinks)} ${e.drinks === 1 ? 'drink' : 'drinks'}</span>`);
   $('rcDate').textContent = recapDate(r.ds);
   $('rcActs').innerHTML = acts.join('');
   $('rcLevels').innerHTML = Object.keys(LEVEL_RULES).map(k => {
@@ -2205,9 +2182,6 @@ function showDay(ds) {
       ${item('🏋️', 'Gym', e.gym ? 'Yes' : 'No', e.gym)}
     </div>
     ${e.run ? '<div id="runRoutes"></div>' : ''}
-    <div class="day-list">
-      ${item(drinkEmoji(e.drinks), 'Standard drinks', e.drinks ? fmt(e.drinks) : 'None', e.drinks > 0)}
-    </div>
     ${healthItems(ds, item)}
     ${ds === todayStr() && !isSubmitted(ds) ? '<p class="day-note">Not submitted yet.</p>' : ''}
     <div class="btns">
@@ -2270,8 +2244,6 @@ function renderSummary() {
   const tiles = [
     tile('👟', `${fmt(S.km)}<span class="unit-v">km</span>`, `${S.runs} run${S.runs === 1 ? '' : 's'}`),
     tile('🏋️', S.gym, 'gym'),
-    // drinks follow the "Show drinks" calendar setting
-    calShow.drinks ? tile('🍺', fmt(S.drinks), `drink${S.drinks === 1 ? '' : 's'}`) : '',
   ].filter(Boolean);
   $('monthStats').style.gridTemplateColumns = `repeat(${tiles.length}, 1fr)`;
   $('monthStats').innerHTML = tiles.join('');
@@ -2288,7 +2260,7 @@ $('nextMonth').addEventListener('click', () => { calMonth = new Date(calMonth.ge
    Each part scores 0 (worst) → 1 (perfect). Weighted total × 10 = week score.
    Tweak the numbers in WEEK_RULES to change how weeks are judged. */
 const WEEK_RULES = {
-  weights: { exercise: 0.40, alcohol: 0.20, steps: 0.20, sleep: 0.20 },   // points out of 10: 4 / 2 / 2 / 2
+  weights: { exercise: 0.50, steps: 0.25, sleep: 0.25 },   // points out of 10: 5 / 2.5 / 2.5
   stepsPerfect: 10000,      // steps a day for full marks (0 steps = 0)
   sleepPerfect: 480,        // minutes of sleep a night for full marks (0 = 0)
   sleepFillDays: 30,        // a night with no sleep data counts as your average over this many days before
@@ -2357,10 +2329,10 @@ function weekScore(monday) {
   const steps = stepDays ? stepScore / stepDays : null;      // null = no Apple Health data that week
   const sleep = sleepNights ? sleepScore / sleepNights : null;
 
-  // Points out of 10 (exercise 4, alcohol 2, steps 2, sleep 2). Areas with no data are left out
+  // Points out of 10 (exercise 5, steps 2.5, sleep 2.5). Areas with no data are left out
   // and the rest scaled up to 10. Lowest shown score is 1.
   const W = R.weights;
-  const parts = [[exercise, W.exercise], [alcohol, W.alcohol], [steps, W.steps], [sleep, W.sleep]].filter(([v]) => v != null);
+  const parts = [[exercise, W.exercise], [steps, W.steps], [sleep, W.sleep]].filter(([v]) => v != null);
   const total = Math.min(1, parts.reduce((a, [v, w]) => a + v * w, 0) / parts.reduce((a, [, w]) => a + w, 0));
   const score = Math.max(1, Math.min(10, Math.round(10 * total)));
 
@@ -2403,7 +2375,6 @@ function showWeek(monday) {
     </div>
     <div class="day-list">
       ${item('🏃', 'Exercise', plural(r.sessions, 'session', 'sessions'), p.exercise, W.exercise)}
-      ${item(drinkEmoji(drinks), 'Alcohol', plural(drinks, 'drink', 'drinks'), p.alcohol, W.alcohol)}
       ${item('👣', 'Steps', r.stepsAvg != null ? `${Math.round(r.stepsAvg).toLocaleString()} a day on average` : 'No Apple Health data', p.steps, W.steps)}
       ${item('😴', 'Sleep', r.sleepAvg != null ? `${fmtSleep(r.sleepAvg)} a night on average${r.sleepEst ? ` · ${r.sleepEst} ${r.sleepEst === 1 ? 'night' : 'nights'} estimated` : ''}` : 'No Apple Health data', p.sleep, W.sleep)}
     </div>
@@ -2656,22 +2627,10 @@ function renderStats() {
       </div>
     </div>` : '');
 
-  // Current alcohol-free streak (counting back from today, not before first entry)
-  let afNow = 0;
-  if (statsYear === new Date().getFullYear()) {
-    for (let d = new Date(); ymd(d) >= firstStr; d = addDays(d, -1)) {
-      if (getEntry(ymd(d)).drinks > 0) break;
-      afNow++;
-    }
-  }
 
   const rows = Object.keys(months).map(Number).sort((a, b) => a - b).map(mo => {
     const M = months[mo];
     return `<tr><td>${MON_SHORT[mo]}</td><td>${fmt(M.km)}<span class="unit">km</span></td><td>${M.runs}</td><td>${M.gym}</td></tr>`;
-  }).join('');
-  const moreRows = Object.keys(months).map(Number).sort((a, b) => a - b).map(mo => {
-    const M = months[mo];
-    return `<tr><td>${MON_SHORT[mo]}</td><td>${fmt(M.drinks)}</td></tr>`;
   }).join('');
 
   body.innerHTML = `
@@ -2716,40 +2675,9 @@ function renderStats() {
         <tfoot><tr><td>Total</td><td>${fmt(km)}<span class="unit">km</span></td><td>${runs}</td><td>${gym}</td></tr></tfoot>
       </table>
     </div>
-
-    <button class="more-btn" id="statsMore" aria-expanded="${statsMoreOpen}">
-      ${statsMoreOpen ? 'See less' : 'See more'} <span class="chev">⌄</span>
-    </button>
-    <div id="statsMoreBody" ${statsMoreOpen ? '' : 'hidden'}>
-      <div class="card">
-        <h2>🍺 Drinks</h2>
-        <div class="grid">
-          ${stat(fmt(drinks), 'standard drinks')}
-          ${stat(fmt(drinks / weeks), 'average per week')}
-          ${stat(drinkDays, 'drinking days')}
-          ${stat(days - drinkDays, 'alcohol-free days')}
-          ${statsYear === new Date().getFullYear() ? stat(afNow, 'current alcohol-free streak') : ''}
-          ${stat(afBest, 'longest alcohol-free streak')}
-        </div>
-      </div>
-      <div class="card">
-        <h2>Drinks by month</h2>
-        <table>
-          <thead><tr><th></th><th>🍺</th></tr></thead>
-          <tbody>${moreRows}</tbody>
-          <tfoot><tr><td>Total</td><td>${fmt(drinks)}</td></tr></tfoot>
-        </table>
-      </div>
-    </div>
     <p class="note">Counted from ${parseYmd(startStr).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })} to ${parseYmd(endStr).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}. Days you didn't log count as zero.</p>
   `;
   drawTrends(weeksData);
-  $('statsMore').addEventListener('click', () => {
-    statsMoreOpen = !statsMoreOpen;
-    $('statsMoreBody').hidden = !statsMoreOpen;
-    $('statsMore').setAttribute('aria-expanded', statsMoreOpen);
-    $('statsMore').firstChild.textContent = (statsMoreOpen ? 'See less' : 'See more') + ' ';
-  });
 }
 let statsMoreOpen = false;
 $('prevYear').addEventListener('click', () => { statsYear--; renderStats(); });
@@ -2924,10 +2852,10 @@ $('disconnectBtn').addEventListener('click', () => {
 });
 
 $('exportBtn').addEventListener('click', async () => {
-  const header = 'Date,Standard drinks,Run,Run km,Gym';
+  const header = 'Date,Run,Run km,Gym';
   const lines = Object.keys(entries).sort().map(d => {
     const e = entries[d];
-    return [d, e.drinks, e.run ? 'Yes' : 'No', e.km || 0, e.gym ? 'Yes' : 'No'].join(',');
+    return [d, e.run ? 'Yes' : 'No', e.km || 0, e.gym ? 'Yes' : 'No'].join(',');
   });
   const csv = [header, ...lines].join('\n');
   const name = `habits-${todayStr()}.csv`;

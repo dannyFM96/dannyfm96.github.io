@@ -939,7 +939,7 @@ function pageScrollTo(y, smooth) {
   if (sc) sc.scrollTo({ top: y, behavior: smooth ? 'smooth' : 'auto' });
 }
 // Bump this with every update so you can check which version your phone has loaded (⚙︎ menu)
-const APP_VERSION = '13 Dec 2026, 4:10 pm';
+const APP_VERSION = '14 Dec 2026, 7:35 pm';
 /* ---------- Storage ---------- */
 const KEY_DATA = 'habit-tracker:entries';
 const KEY_DIRTY = 'habit-tracker:dirty';
@@ -2127,41 +2127,20 @@ async function getRoutes(ds) {
 async function showRunRoutes(ds) {
   const box = $('runRoutes');
   if (!box) return;
-  if (!routeCache[ds]) box.innerHTML = '<div class="run-map loading">Loading map…</div>';
   const { routes, problem } = await getRoutes(ds);
   if ($('runRoutes') !== box) return;   // day sheet changed while loading
   if (!routes || !routes.length) {
-    const msg = problem || (routes ? 'No GPS route synced for this run.' : '');
-    box.innerHTML = msg ? `<p class="run-meta">🗺️ ${msg}</p>` : '';
+    box.innerHTML = '';
     return;
   }
-  box.innerHTML = routes.map((r, i) => {
+  // Pace, time and heart rate for each run (no map)
+  box.innerHTML = routes.map(r => {
     const pace = r.km > 0 && r.duration ? fmtDur(r.duration / r.km) : '';
-    const bits = [r.km ? `${fmt(r.km)} km` : '', r.duration ? fmtDur(r.duration) : '', pace && `${pace} /km`, r.avgHR ? `❤️ ${r.avgHR} avg` : ''].filter(Boolean);
-    return `<div class="run-map" id="runMap${i}"></div><div class="run-meta">${bits.join(' · ')}</div>`;
+    const bits = [r.duration ? `🕒 ${fmtDur(r.duration)}` : '', pace && `⏱ ${pace} /km`, r.avgHR ? `❤️ ${r.avgHR} bpm` : ''].filter(Boolean);
+    return bits.length ? `<div class="run-meta">${bits.join(' · ')}</div>` : '';
   }).join('');
-  try { await loadLeaflet(); } catch (err) {
-    box.querySelectorAll('.run-map').forEach(m => { m.classList.add('loading'); m.textContent = 'Map needs an internet connection.'; });
-    return;
-  }
-  routes.forEach((r, i) => {
-    const el = $(`runMap${i}`);
-    if (!el) return;
-    const pts = decodePolyline(r.line);
-    if (pts.length < 2) return;
-    const map = L.map(el, { zoomControl: false, attributionControl: true, scrollWheelZoom: false });
-    // Esri's dark grey basemap and labels (no key needed)
-    const esri = n => `https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/${n}/MapServer/tile/{z}/{y}/{x}`;
-    // detectRetina: on the phone's sharp screen, load the next zoom level's tiles at half size
-    L.tileLayer(esri('World_Dark_Gray_Base'), { maxNativeZoom: 16, maxZoom: 19, detectRetina: true, attribution: 'Esri, HERE, Garmin, © OpenStreetMap' }).addTo(map);
-    L.tileLayer(esri('World_Dark_Gray_Reference'), { maxNativeZoom: 16, maxZoom: 19, detectRetina: true }).addTo(map);
-    L.polyline(pts, { color: '#33ccff', weight: 4, opacity: .95, lineJoin: 'round' }).addTo(map);
-    L.circleMarker(pts[0], { radius: 6, color: '#0d1b24', weight: 2, fillColor: '#40c057', fillOpacity: 1 }).addTo(map);
-    L.circleMarker(pts[pts.length - 1], { radius: 6, color: '#0d1b24', weight: 2, fillColor: '#ff6b6b', fillOpacity: 1 }).addTo(map);
-    const fit = () => { map.invalidateSize(); map.fitBounds(L.latLngBounds(pts), { padding: [18, 18] }); };
-    fit(); setTimeout(fit, 350);   // again once the sheet has finished sliding up
-  });
 }
+
 function showDay(ds) {
   const e = getEntry(ds);
   const d = parseYmd(ds);

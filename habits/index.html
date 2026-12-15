@@ -872,6 +872,62 @@
   .entry-head[hidden], #entryBox[hidden], .manual-toggle[hidden] { display: none; }
   .manual-toggle { display: block; margin: 6px auto 0; border: 0; background: none; padding: 10px 14px;
     color: var(--muted); font-size: 14px; font-weight: 600; }
+
+  /* ===================== Motion polish ===================== */
+  /* Sheets: backdrop fades, sheet rises with a little spring; reversed on close */
+  .overlay.open { animation: ovIn .25s ease both; }
+  .overlay.open > .sheet { animation: sheetIn .45s cubic-bezier(.18,.9,.25,1.08) both; }
+  .overlay.closing { animation: ovOut .23s ease forwards; }
+  .overlay.closing > .sheet { animation: sheetOut .23s cubic-bezier(.4,0,1,1) forwards; }
+  @keyframes ovIn { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes ovOut { to { opacity: 0; } }
+  @keyframes sheetIn { from { transform: translateY(40px) scale(.98); opacity: .4; } to { transform: none; opacity: 1; } }
+  @keyframes sheetOut { to { transform: translateY(50px); opacity: 0; } }
+  /* Things that appear: fade and rise */
+  @keyframes riseIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+  @keyframes popIn { 0% { opacity: 0; transform: scale(.92); } 60% { opacity: 1; transform: scale(1.02); } 100% { transform: none; } }
+  .tab.active > .date-bar, .tab.active > .health-btn, .tab.active > .card, .tab.active > #entryBox:not([hidden]),
+  .tab.active > .submit-bar:not([hidden]), .tab.active > .cal-head, .tab.active > .cal, #statsBody > * { animation: riseIn .45s cubic-bezier(.2,.8,.2,1) both; }
+  .tab.active > :nth-child(2), #statsBody > :nth-child(2) { animation-delay: .04s; }
+  .tab.active > :nth-child(3), #statsBody > :nth-child(3) { animation-delay: .08s; }
+  .tab.active > :nth-child(4), #statsBody > :nth-child(4) { animation-delay: .12s; }
+  .tab.active > :nth-child(5), #statsBody > :nth-child(5) { animation-delay: .16s; }
+  .tab.active > :nth-child(n+6), #statsBody > :nth-child(n+6) { animation-delay: .2s; }
+  #entryBox:not([hidden]) { animation: riseIn .4s cubic-bezier(.2,.8,.2,1) both; }
+  #submittedBar:not([hidden]) .sb-locked { animation: popIn .5s cubic-bezier(.2,.9,.3,1.2) both; }
+  .cal.cal-in .day { animation: riseIn .35s ease both; }
+  .cal.cal-in .day:nth-child(7n+2) { animation-delay: .02s; } .cal.cal-in .day:nth-child(7n+3) { animation-delay: .04s; }
+  .cal.cal-in .day:nth-child(7n+4) { animation-delay: .06s; } .cal.cal-in .day:nth-child(7n+5) { animation-delay: .08s; }
+  .cal.cal-in .day:nth-child(7n+6) { animation-delay: .1s; } .cal.cal-in .day:nth-child(7n) { animation-delay: .12s; }
+  /* Touch feedback */
+  .cal .day, .lvl, .stat, .lv-tot { transition: transform .15s ease, filter .15s ease; }
+  .cal .day:active, .lvl:active { transform: scale(.93); filter: brightness(1.15); }
+  .check { transition: background .25s ease, box-shadow .25s ease; }
+  .check.on { box-shadow: 0 0 14px rgba(62,240,138,.45); }
+  .lvl .lv-bar i { transition: width .8s cubic-bezier(.2,.9,.2,1); }
+  /* Sync status dot pulses while syncing */
+  #statusPill.syncing .dot { animation: dotPulse 1s ease-in-out infinite; }
+  @keyframes dotPulse { 50% { transform: scale(1.6); opacity: .6; } }
+  /* Success pill with a tick that draws itself */
+  .success-pop { position: fixed; left: 50%; top: calc(env(safe-area-inset-top) + 14px); z-index: 80;
+    display: flex; align-items: center; gap: 12px; padding: 12px 18px 12px 12px; border-radius: 20px; width: max-content; min-width: 240px; max-width: min(92vw, 420px);
+    background: rgba(21,23,38,.92); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px);
+    border: 1px solid rgba(62,240,138,.35); box-shadow: 0 14px 40px rgba(0,0,0,.45), 0 0 30px rgba(62,240,138,.18);
+    transform: translate(-50%, -140%); opacity: 0; pointer-events: none;
+    transition: transform .45s cubic-bezier(.2,.9,.25,1.15), opacity .3s ease; }
+  .success-pop.show { transform: translate(-50%, 0); opacity: 1; }
+  .success-pop svg { width: 40px; height: 40px; flex: none; }
+  .success-pop circle { fill: rgba(62,240,138,.15); stroke: #3ef08a; stroke-width: 3; stroke-dasharray: 145; stroke-dashoffset: 145; }
+  .success-pop path { fill: none; stroke: #b5ff3b; stroke-width: 4.5; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 40; stroke-dashoffset: 40; }
+  .success-pop.show circle { animation: draw .5s .1s ease-out forwards; }
+  .success-pop.show path { animation: draw .35s .45s ease-out forwards; }
+  @keyframes draw { to { stroke-dashoffset: 0; } }
+  .success-pop b { display: block; font-family: var(--round); font-size: 16px; font-weight: 800; }
+  .success-pop small { display: block; color: var(--muted); font-size: 13px; font-weight: 600; margin-top: 2px; line-height: 1.35; }
+  @media (prefers-reduced-motion: reduce) {
+    .overlay.open, .overlay.open > .sheet, .tab.active > *, #statsBody > *, #entryBox, .sb-locked, .cal.cal-in .day { animation: none !important; }
+    .success-pop circle, .success-pop path { stroke-dashoffset: 0; }
+  }
 </style>
 </head>
 <body>
@@ -1126,7 +1182,7 @@ function pageScrollTo(y, smooth) {
   if (sc) sc.scrollTo({ top: y, behavior: smooth ? 'smooth' : 'auto' });
 }
 // Bump this with every update so you can check which version your phone has loaded (⚙︎ menu)
-const APP_VERSION = '16 Dec 2026, 8:25 am';
+const APP_VERSION = '16 Dec 2026, 8:45 am';
 /* ---------- Storage ---------- */
 const KEY_DATA = 'habit-tracker:entries';
 const KEY_DIRTY = 'habit-tracker:dirty';
@@ -1592,6 +1648,7 @@ function renderCalendar() {
     }
   }
   fitDayRows();
+  cal.classList.remove('cal-in'); void cal.offsetWidth; cal.classList.add('cal-in');
   renderSummary();
 }
 // Shrink a day's icon + XP row when it's wider than the day (e.g. run + gym + XP)
@@ -1960,6 +2017,29 @@ window.addEventListener('pageshow', settleViewport);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) settleViewport(); });
 if (window.visualViewport) window.visualViewport.addEventListener('resize', () => setTimeout(settleViewport, 50));
 
+/* ---------- Polish: closing animation for sheets, and a success tick ---------- */
+function closeOverlay(id) {
+  const el = document.getElementById(id);
+  if (!el || !el.classList.contains('open') || el.classList.contains('closing')) return;
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { el.classList.remove('open'); return; }
+  el.classList.add('closing');
+  setTimeout(() => el.classList.remove('open', 'closing'), 230);
+}
+// A pill that drops in with a tick drawing itself, e.g. "Workouts added"
+let successTimer;
+function successPop(title, sub = '') {
+  let el = document.getElementById('successPop');
+  if (!el) {
+    el = document.createElement('div'); el.id = 'successPop'; el.className = 'success-pop'; el.setAttribute('role', 'status');
+    document.body.appendChild(el);
+  }
+  el.innerHTML = `<svg viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="23"/><path d="M15 27 l7 7 l15 -16"/></svg>
+    <div><b>${title}</b>${sub ? `<small>${sub.replace(/\n/g, '<br>')}</small>` : ''}</div>`;
+  el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
+  clearTimeout(successTimer);
+  successTimer = setTimeout(() => el.classList.remove('show'), 2800);
+}
+
 /* ---------- Submitted confirmation and share image ---------- */
 function whenCelebrationsDone(fn) {
   if (celebrating || celebrateQueue.length || !$('lvlUp').hidden) setTimeout(() => whenCelebrationsDone(fn), 250);
@@ -2300,7 +2380,7 @@ function showLevel(key) {
   requestAnimationFrame(tick);
   $('levelClose').addEventListener('click', closeLevels);
 }
-function closeLevels() { $('levelOverlay').classList.remove('open'); $('levelSheet').classList.remove('go'); }
+function closeLevels() { closeOverlay('levelOverlay'); $('levelSheet').classList.remove('go'); }
 $('lvRow').addEventListener('click', e => { const b = e.target.closest('.lvl'); if (b) showLevel(b.dataset.key); });
 $('levelOverlay').addEventListener('click', e => { if (e.target.id === 'levelOverlay') closeLevels(); });
 
@@ -2444,15 +2524,15 @@ function showDay(ds) {
     ${canEdit ? '<button class="day-edit-link" id="dayEdit">Edit this day</button>' : ''}`;
   $('dayOverlay').classList.add('open');
   if (e.run) showRunRoutes(ds);
-  $('dayClose').addEventListener('click', () => $('dayOverlay').classList.remove('open'));
+  $('dayClose').addEventListener('click', () => closeOverlay('dayOverlay'));
   if (canEdit) $('dayEdit').addEventListener('click', () => {
-    $('dayOverlay').classList.remove('open');
+    closeOverlay('dayOverlay');
     viewDate = ds;
     startEdit(ds);
     showTab('today');
   });
 }
-$('dayOverlay').addEventListener('click', e => { if (e.target.id === 'dayOverlay') $('dayOverlay').classList.remove('open'); });
+$('dayOverlay').addEventListener('click', e => { if (e.target.id === 'dayOverlay') closeOverlay('dayOverlay'); });
 
 /* ---------- Week / month summary tile ---------- */
 let sumMode = readJSON('habit-tracker:summary-mode', 'month');
@@ -2635,9 +2715,9 @@ function showWeek(monday) {
     ${p.steps == null || p.sleep == null ? '<p class="day-note">Areas with no data are left out, and the rest is scaled up to 10.</p>' : ''}
     <div class="btns"><button class="btn" id="weekClose">Done</button></div>`;
   $('weekOverlay').classList.add('open');
-  $('weekClose').addEventListener('click', () => $('weekOverlay').classList.remove('open'));
+  $('weekClose').addEventListener('click', () => closeOverlay('weekOverlay'));
 }
-$('weekOverlay').addEventListener('click', e => { if (e.target.id === 'weekOverlay') $('weekOverlay').classList.remove('open'); });
+$('weekOverlay').addEventListener('click', e => { if (e.target.id === 'weekOverlay') closeOverlay('weekOverlay'); });
 
 /* ---------- This week's progress (Today tab) ---------- */
 function renderWeekProgress() {
@@ -2934,6 +3014,7 @@ function setStatus(state, detail) {
   };
   const [color, text] = map[state];
   $('statusDot').style.background = color;
+  $('statusPill').classList.toggle('syncing', state === 'syncing');
   $('statusText').textContent = text;
   if (detail !== undefined) $('syncMsg').textContent = detail;
 }
@@ -3037,16 +3118,17 @@ function applyHealth(days) {
     if (asked) {
       const last = days.filter(h => h && h.date <= t).sort((a, b) => a.date < b.date ? 1 : -1)[0];
       const nDaily = Object.keys(healthDaily).length;
-      toast('⌚ Apple Health checked: nothing new to add.'
-        + (last ? `\nLatest workout: ${last.date} (already filled in)` : '\nNo workouts in your sheet yet.')
-        + `\nSteps/sleep: ${nDaily ? nDaily + ' days received' : 'none received yet'}`);
+      successPop('All up to date',
+        (last ? `Latest workout: ${parseYmd(last.date).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}` : 'No workouts in your sheet yet')
+        + `\nSteps & sleep: ${nDaily ? nDaily + ' days' : 'none yet'}`);
     }
     return;
   }
   saveDrafts();
   renderCurrent();
   const day = ds => ds === t ? 'Today' : parseYmd(ds).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
-  toast('⌚ From Apple Health\n' + added.map(h => `${day(h.date)}: ${[h.run && `👟 ${h.km ? fmt(h.km) + ' km' : 'Run'}`, h.gym && '🏋️ Gym'].filter(Boolean).join(' · ')}`).join('\n')
+  successPop(added.length === 1 ? 'Workout added' : 'Workouts added',
+    added.map(h => `${day(h.date)}: ${[h.run && `👟 ${h.km ? fmt(h.km) + ' km' : 'Run'}`, h.gym && '🏋️ Gym'].filter(Boolean).join(' · ')}`).join('\n')
     + '\nCheck and submit.');
 }
 $('healthBtn').addEventListener('click', () => {
@@ -3065,8 +3147,8 @@ function openSettings() {
 }
 $('settingsBtn').addEventListener('click', openSettings);
 $('statusPill').addEventListener('click', openSettings);
-$('closeBtn').addEventListener('click', () => $('overlay').classList.remove('open'));
-$('overlay').addEventListener('click', e => { if (e.target.id === 'overlay') $('overlay').classList.remove('open'); });
+$('closeBtn').addEventListener('click', () => closeOverlay('overlay'));
+$('overlay').addEventListener('click', e => { if (e.target.id === 'overlay') closeOverlay('overlay'); });
 
 $('saveUrlBtn').addEventListener('click', () => {
   const url = $('urlInput').value.trim();
@@ -3081,7 +3163,10 @@ $('saveUrlBtn').addEventListener('click', () => {
   saveLocal();
   sync(true);
 });
-$('syncNowBtn').addEventListener('click', () => sync(true));
+$('syncNowBtn').addEventListener('click', async () => {
+  await sync(true);
+  if (!syncing && lastSync && Date.now() - lastSync < 5000) successPop('Backed up', 'Your sheet is up to date');
+});
 $('disconnectBtn').addEventListener('click', () => {
   sheetUrl = '';
   writeJSON(KEY_URL, '');

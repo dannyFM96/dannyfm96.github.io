@@ -934,6 +934,7 @@
       <button class="btn" id="closeBtn">Done</button>
     </div>
     <p class="app-version" id="appVersion"></p>
+    <button class="day-edit-link" id="copyLayout">Copy layout info</button>
   </div>
 </div>
 
@@ -944,7 +945,7 @@ function pageScrollTo(y, smooth) {
   if (sc) sc.scrollTo({ top: y, behavior: smooth ? 'smooth' : 'auto' });
 }
 // Bump this with every update so you can check which version your phone has loaded (⚙︎ menu)
-const APP_VERSION = '15 Dec 2026, 8:45 pm';
+const APP_VERSION = '15 Dec 2026, 8:50 pm';
 /* ---------- Storage ---------- */
 const KEY_DATA = 'habit-tracker:entries';
 const KEY_DIRTY = 'habit-tracker:dirty';
@@ -2861,6 +2862,36 @@ $('exportBtn').addEventListener('click', async () => {
 $('appVersion').textContent = `Updated ${APP_VERSION}`;
 // Layout readout for chasing the tab bar bug: tap the version line in ⚙︎ to turn it on or off
 let layoutDebug = readJSON('habit-tracker:layout-debug', false);
+// Measurements of the window each time you come back to the app, to chase the tab bar bug
+function layoutNow(tag) {
+  const probe = document.createElement('div');
+  probe.style.cssText = 'position:fixed;top:0;height:env(safe-area-inset-bottom);width:1px;padding-top:env(safe-area-inset-top);visibility:hidden';
+  document.body.appendChild(probe);
+  const sat = parseFloat(getComputedStyle(probe).paddingTop), sab = probe.offsetHeight - sat;
+  probe.remove();
+  const vv = window.visualViewport || {}, nav = document.querySelector('nav').getBoundingClientRect();
+  return { tag, t: new Date().toLocaleTimeString(), inner: [innerWidth, innerHeight], visual: [Math.round(vv.width), Math.round(vv.height), Math.round(vv.offsetTop || 0)],
+    client: [document.documentElement.clientWidth, document.documentElement.clientHeight], screen: [screen.width, screen.height],
+    orient: (screen.orientation || {}).type || window.orientation, safe: [sat, sab], nav: [Math.round(nav.top), Math.round(nav.bottom)],
+    scrollY, dpr: devicePixelRatio, standalone: !!navigator.standalone };
+}
+let layoutLog = readJSON('habit-tracker:layout-log', []);
+function logLayout(tag) {
+  layoutLog.push(layoutNow(tag));
+  layoutLog = layoutLog.slice(-24);
+  writeJSON('habit-tracker:layout-log', layoutLog);
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { logLayout('leaving'); return; }
+  logLayout('back 0s'); setTimeout(() => logLayout('back 0.5s'), 500); setTimeout(() => logLayout('back 2s'), 2000);
+});
+window.addEventListener('resize', () => logLayout('resize'));
+setTimeout(() => logLayout('opened'), 800);
+$('copyLayout').addEventListener('click', async () => {
+  const txt = JSON.stringify({ version: APP_VERSION, ua: navigator.userAgent, now: layoutNow('now'), log: layoutLog });
+  try { await navigator.clipboard.writeText(txt); toast('Layout info copied. Paste it to Claude.'); }
+  catch (err) { prompt('Copy this:', txt); }
+});
 function renderLayoutDebug() {
   let el = document.getElementById('layoutDebug');
   if (!layoutDebug) { if (el) el.remove(); return; }

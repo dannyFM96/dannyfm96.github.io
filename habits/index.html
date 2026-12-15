@@ -1086,7 +1086,7 @@ function pageScrollTo(y, smooth) {
   if (sc) sc.scrollTo({ top: y, behavior: smooth ? 'smooth' : 'auto' });
 }
 // Bump this with every update so you can check which version your phone has loaded (⚙︎ menu)
-const APP_VERSION = '16 Dec 2026, 7:40 am';
+const APP_VERSION = '16 Dec 2026, 7:45 am';
 /* ---------- Storage ---------- */
 const KEY_DATA = 'habit-tracker:entries';
 const KEY_DIRTY = 'habit-tracker:dirty';
@@ -2195,7 +2195,7 @@ function showLevel(key) {
     return `<div class="lv-card${k === key ? ' picked' : ''}" style="--tier:${col};--d:${i * 120}ms">
       <div class="lv-badge"><span>${T.level}</span></div>
       <div class="lv-main">
-        <div class="lv-name">${R.icon} ${R.name}<small>${TIER_NAMES[tierIndex(T.level)].replace(/^./, c => c.toUpperCase())} tier</small></div>
+        <div class="lv-name">${R.icon} ${R.name}</div>
         <div class="lv-track"><i style="--w:${pct}%"></i></div>
         <div class="lv-sub"><span>${xpf(T.into)} / ${T.need ? xpf(T.need) : '—'} XP</span><span>${toNext}</span></div>
       </div>

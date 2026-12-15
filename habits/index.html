@@ -854,6 +854,15 @@
   @keyframes pcGlow { 0%, 100% { box-shadow: 0 0 18px color-mix(in srgb, var(--tier) 40%, transparent); }
     50% { box-shadow: 0 0 34px color-mix(in srgb, var(--tier) 75%, transparent); } }
   @media (prefers-reduced-motion: reduce) { .go .pc-av { animation: none; } }
+
+  /* Health level, small, in the player card's top-right corner */
+  .pc-head { position: relative; }
+  .pc-lv { position: absolute; top: 12px; right: 14px; width: 112px; text-align: right; --d: 0ms; }
+  .pc-lv-top { font-family: var(--round); font-size: 13px; font-weight: 700; color: var(--muted); }
+  .pc-lv-top b { color: var(--tier); font-size: 20px; font-weight: 900; text-shadow: 0 0 12px color-mix(in srgb, var(--tier) 60%, transparent); }
+  .lv-track.mini { height: 6px; margin: 4px 0 3px; }
+  .pc-lv small { color: var(--muted); font-size: 10.5px; font-weight: 600; }
+  .pc-head > div:nth-child(2) { min-width: 0; padding-right: 120px; }
 </style>
 </head>
 <body>
@@ -1103,7 +1112,7 @@ function pageScrollTo(y, smooth) {
   if (sc) sc.scrollTo({ top: y, behavior: smooth ? 'smooth' : 'auto' });
 }
 // Bump this with every update so you can check which version your phone has loaded (⚙︎ menu)
-const APP_VERSION = '16 Dec 2026, 7:55 am';
+const APP_VERSION = '16 Dec 2026, 8:00 am';
 /* ---------- Storage ---------- */
 const KEY_DATA = 'habit-tracker:entries';
 const KEY_DIRTY = 'habit-tracker:dirty';
@@ -2207,7 +2216,14 @@ function showLevel(key) {
   }
   const totalXP = keys.reduce((a, k) => a + L[k].xp, 0);
   const top = levelColour(Math.max(...keys.map(k => L[k].level)));   // ring colour: your best level's colour
-  const cards = keys.map((k, i) => {
+  // Health sits in the player card; Gym and Running get the big cards
+  const HK = 'health', H = L[HK], hCol = levelColour(H.level);
+  const healthMini = `<div class="pc-lv" style="--tier:${hCol}">
+      <div class="pc-lv-top">${LEVEL_RULES[HK].icon} <span>Lv</span> <b>${H.level}</b></div>
+      <div class="lv-track mini"><i style="--w:${Math.min(1, H.progress) * 100}%"></i></div>
+      <small>${H.need ? `${xpf(H.need - H.into)} XP to Lv ${H.level + 1}` : 'Top level'}</small>
+    </div>`;
+  const cards = keys.filter(k => k !== HK).map((k, i) => {
     const R = LEVEL_RULES[k], T = L[k], col = levelColour(T.level);
     const pct = Math.min(1, T.progress) * 100;
     const toNext = T.need ? `${xpf(T.need - T.into)} XP to Lv ${T.level + 1}` : 'Top level reached';
@@ -2226,7 +2242,8 @@ function showLevel(key) {
     <div class="pc-head" style="--tier:${top}">
       <div class="pc-av">${profile.avatar ? `<img src="${profile.avatar}" alt="">` : `<span>${(profile.name || 'danny').trim().charAt(0).toUpperCase()}</span>`}</div>
       <div><div class="pc-name">${escapeHTML((profile.name || 'danny').trim())}</div>
-        <div class="pc-sub">${xpf(totalXP)} XP · ${active} active ${active === 1 ? 'day' : 'days'}</div></div>
+        <div class="pc-sub">${xpf(totalXP)} XP<br>${active} active ${active === 1 ? 'day' : 'days'}</div></div>
+      ${healthMini}
     </div>
     <div class="lv-cards">${cards}</div>
     <h3 class="lv-h">All time</h3>

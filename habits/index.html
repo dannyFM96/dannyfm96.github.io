@@ -1161,7 +1161,6 @@
 
     <h2 style="margin-top:24px">Calendar</h2>
     <div class="set-list">
-      <div class="set-row"><span>✨ Show XP on calendar</span><button class="check" id="showXP" aria-label="Show XP on the calendar">✓</button></div>
     </div>
 
     <h2 style="margin-top:24px">Calendar key</h2>
@@ -1172,7 +1171,7 @@
       <div><span style="display:inline-block;width:14px;height:14px;border-radius:4px;background:color-mix(in srgb, var(--card) 82%, #8d92a3)"></span>Weekend</div>
       <div><span class="k-big">🎄</span>Public holiday (Qld)</div>
     </div>
-    <p>Run and gym show under the date, with your km and the XP each earned.</p>
+    <p>Run and gym show under the date, with your km.</p>
 
     <div class="btns">
       <button class="btn" id="closeBtn">Done</button>
@@ -1188,7 +1187,7 @@ function pageScrollTo(y, smooth) {
   if (sc) sc.scrollTo({ top: y, behavior: smooth ? 'smooth' : 'auto' });
 }
 // Bump this with every update so you can check which version your phone has loaded (⚙︎ menu)
-const APP_VERSION = '16 Dec 2026, 9:10 am';
+const APP_VERSION = '16 Dec 2026, 9:20 am';
 /* ---------- Storage ---------- */
 const KEY_DATA = 'habit-tracker:entries';
 const KEY_DIRTY = 'habit-tracker:dirty';
@@ -1584,17 +1583,9 @@ function emojisFor(e, xp) {
 }
 
 // Calendar display settings (⚙︎ menu), saved on this phone
-let calShow = { drinks: true, xp: true, ...readJSON('habit-tracker:calendar-show', {}) };
-function renderCalSettings() {
-  $('showXP').classList.toggle('on', calShow.xp);
-}
-['showXP'].forEach(id => $(id).addEventListener('click', () => {
-  const key = 'xp';
-  calShow[key] = !calShow[key];
-  writeJSON('habit-tracker:calendar-show', calShow);
-  renderCalSettings();
-  if (currentTab === 'calendar') renderCalendar();
-}));
+// XP is no longer shown on the calendar
+const calShow = { drinks: false, xp: false };
+function renderCalSettings() {}
 
 function renderCalendar() {
   const y = calMonth.getFullYear(), m = calMonth.getMonth();

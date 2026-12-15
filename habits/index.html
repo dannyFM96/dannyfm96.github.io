@@ -837,6 +837,23 @@
     .lv-card { opacity: 1; transform: none; } .go .lv-card, .go .lv-badge, .go .lv-track i::after { animation: none; }
     .lv-track i { transition: none; }
   }
+
+  /* Player card header on the Levels screen */
+  .pc-head { display: flex; align-items: center; gap: 16px; padding: 16px; margin: 2px 0 12px; border-radius: 22px;
+    background: radial-gradient(120% 140% at 0% 0%, color-mix(in srgb, var(--tier) 28%, transparent), transparent 60%),
+      linear-gradient(135deg, rgba(255,46,126,.16), rgba(34,211,238,.10)), var(--card2);
+    border: 1px solid color-mix(in srgb, var(--tier) 35%, transparent); }
+  .pc-av { width: 74px; height: 74px; flex: none; border-radius: 50%; padding: 3px;
+    background: conic-gradient(from 200deg, var(--tier), #ff2e7e, #22d3ee, var(--tier));
+    box-shadow: 0 0 24px color-mix(in srgb, var(--tier) 55%, transparent); }
+  .go .pc-av { animation: pcGlow 3s ease-in-out infinite; }
+  .pc-av img, .pc-av span { width: 100%; height: 100%; border-radius: 50%; display: grid; place-items: center; object-fit: cover;
+    border: 3px solid var(--card2); background: var(--card); font-family: var(--round); font-weight: 900; font-size: 30px; }
+  .pc-name { font-family: var(--round); font-size: 26px; font-weight: 900; letter-spacing: -.4px; text-transform: capitalize; }
+  .pc-sub { color: var(--muted); font-size: 14px; font-weight: 600; margin-top: 2px; }
+  @keyframes pcGlow { 0%, 100% { box-shadow: 0 0 18px color-mix(in srgb, var(--tier) 40%, transparent); }
+    50% { box-shadow: 0 0 34px color-mix(in srgb, var(--tier) 75%, transparent); } }
+  @media (prefers-reduced-motion: reduce) { .go .pc-av { animation: none; } }
 </style>
 </head>
 <body>
@@ -1086,7 +1103,7 @@ function pageScrollTo(y, smooth) {
   if (sc) sc.scrollTo({ top: y, behavior: smooth ? 'smooth' : 'auto' });
 }
 // Bump this with every update so you can check which version your phone has loaded (⚙︎ menu)
-const APP_VERSION = '16 Dec 2026, 7:45 am';
+const APP_VERSION = '16 Dec 2026, 7:55 am';
 /* ---------- Storage ---------- */
 const KEY_DATA = 'habit-tracker:entries';
 const KEY_DIRTY = 'habit-tracker:dirty';
@@ -2176,6 +2193,7 @@ function renderPlayer(announce = true) {
   renderProfile();
 }
 
+const escapeHTML = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 // Levels screen: all three levels with glowing bars, plus all-time totals
 function showLevel(key) {
   const L = computeLevels(), keys = Object.keys(LEVEL_RULES);
@@ -2188,6 +2206,7 @@ function showLevel(key) {
     if (e.run || e.gym) active++;
   }
   const totalXP = keys.reduce((a, k) => a + L[k].xp, 0);
+  const top = levelColour(Math.max(...keys.map(k => L[k].level)));   // ring colour: your best level's colour
   const cards = keys.map((k, i) => {
     const R = LEVEL_RULES[k], T = L[k], col = levelColour(T.level);
     const pct = Math.min(1, T.progress) * 100;
@@ -2204,7 +2223,11 @@ function showLevel(key) {
   const tot = (icon, value, label, decimals = 0) =>
     `<div class="lv-tot"><span class="ic">${icon}</span><b data-count="${value}" data-dp="${decimals}">0</b><small>${label}</small></div>`;
   $('levelSheet').innerHTML = `
-    <h2 class="lv-title">Your levels</h2>
+    <div class="pc-head" style="--tier:${top}">
+      <div class="pc-av">${profile.avatar ? `<img src="${profile.avatar}" alt="">` : `<span>${(profile.name || 'danny').trim().charAt(0).toUpperCase()}</span>`}</div>
+      <div><div class="pc-name">${escapeHTML((profile.name || 'danny').trim())}</div>
+        <div class="pc-sub">${xpf(totalXP)} XP · ${active} active ${active === 1 ? 'day' : 'days'}</div></div>
+    </div>
     <div class="lv-cards">${cards}</div>
     <h3 class="lv-h">All time</h3>
     <div class="lv-tots">

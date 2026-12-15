@@ -6,10 +6,10 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Habits">
-<meta name="theme-color" content="#1b1d2a">
+<meta name="apple-mobile-web-app-title" content="Fitness">
+<meta name="theme-color" content="#0b0c14">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<title>Habit Tracker</title>
+<title>Fitness Tracker</title>
 <style>
   :root {
     --bg: #1b1d2a;
@@ -715,13 +715,109 @@
     header .pill #statusText { display: none; }
     header .pill .dot { width: 10px; height: 10px; }
   }
+
+  /* ===================== Vivid redesign (Dec 2026) =====================
+     Near-black navy, cards with a soft lift, and three bright "ring" colours:
+     pink→orange (move), lime→green (go / submit), cyan→sky (training days). */
+  :root {
+    --bg: #0b0c14; --card: #151726; --card2: #1f2238; --line: rgba(255,255,255,.08);
+    --text: #f7f8ff; --muted: #9097b5;
+    --green: #3ef08a; --lime: #b5ff3b; --pink: #ff2e7e; --cyan: #22d3ee; --sky: #38bdf8;
+    --violet: #8b5cf6; --orange: #ff8a3d; --yellow: #ffd43b; --red: #ff5470;
+    --grad-move: linear-gradient(120deg, #ff2e7e, #ff8a3d 60%, #ffd43b);
+    --grad-go: linear-gradient(120deg, #b5ff3b, #3ef08a);
+    --grad-sky: linear-gradient(160deg, #67e8f9, #22d3ee 45%, #38bdf8);
+  }
+  html, body { background: var(--bg); }
+  #scroller {
+    background:
+      radial-gradient(60% 40% at 12% 0%, rgba(255,46,126,.20), transparent 70%),
+      radial-gradient(55% 38% at 92% 4%, rgba(34,211,238,.17), transparent 70%),
+      radial-gradient(50% 35% at 50% 30%, rgba(139,92,246,.12), transparent 70%),
+      var(--bg);
+  }
+  header { background: transparent !important; }
+  header h1, .splash h1 {
+    background: var(--grad-move); -webkit-background-clip: text; background-clip: text; color: transparent;
+    font-weight: 800; letter-spacing: -.6px;
+  }
+  header h1 { font-size: clamp(24px, 7vw, 32px); white-space: nowrap; min-width: 0; flex: 0 1 auto; margin-right: auto; }
+  /* Narrow (folded) screen: the sync pill shrinks to just its coloured dot so the title fits */
+  @media (max-width: 520px) {
+    #statusText { display: none; }
+    #statusPill { padding: 10px; width: 38px; height: 38px; justify-content: center; }
+  }
+  .card {
+    background: linear-gradient(180deg, rgba(255,255,255,.045), rgba(255,255,255,0) 60%), var(--card);
+    border: 1px solid var(--line); border-radius: 24px; box-shadow: 0 12px 30px rgba(0,0,0,.35);
+  }
+  .stat, .rc-lv, .rc-acts span { background: var(--card2); }
+  .pill, .icon-btn, .health-btn { background: rgba(255,255,255,.06); border: 1px solid var(--line); }
+  .health-btn { box-shadow: 0 0 0 1px rgba(34,211,238,.18) inset; }
+
+  /* Buttons and switches */
+  .btn.primary, #sbSubmit {
+    background: var(--grad-go) !important; color: #052313 !important; font-weight: 800;
+    box-shadow: 0 10px 26px rgba(62,240,138,.32);
+  }
+  .check.on { background: var(--grad-go) !important; border-color: transparent !important; }
+
+  /* Tab bar: frosted, active tab lit up */
+  nav { background: rgba(11,12,20,.78); backdrop-filter: blur(22px) saturate(170%); -webkit-backdrop-filter: blur(22px) saturate(170%); }
+  nav button.active { color: var(--text); }
+  nav button.active .i { color: var(--pink); filter: drop-shadow(0 0 8px rgba(255,46,126,.55)); }
+
+  /* Calendar */
+  .day.active-day { background: var(--grad-sky) !important; box-shadow: 0 6px 16px rgba(34,211,238,.25); }
+  .day.active-day .num { color: #04202b !important; }
+  .day.today { outline-color: var(--pink) !important; }
+  .day.today:not(.active-day) .num { color: var(--pink); }
+  .cal .day.weekend:not(.active-day) { background: color-mix(in srgb, var(--card) 80%, #7c86b8); }
+
+  /* Submitted card and confirmation */
+  .sb-locked { background: linear-gradient(135deg, rgba(62,240,138,.16), rgba(34,211,238,.08)), var(--card) !important;
+    border-color: rgba(62,240,138,.35) !important; }
+  .rc-tick { background: var(--grad-go); color: #052313; box-shadow: 0 0 30px rgba(62,240,138,.45); }
+  .rc-card { background: linear-gradient(180deg, rgba(255,255,255,.05), rgba(255,255,255,0) 50%), var(--card); }
+
+  /* Opening screen */
+  .splash { position: fixed; inset: 0; z-index: 300; display: grid; place-items: center; align-content: center; gap: 18px;
+    background: radial-gradient(60% 45% at 50% 35%, rgba(139,92,246,.25), transparent 70%), var(--bg);
+    transition: opacity .5s ease, transform .5s ease; }
+  .splash.out { opacity: 0; transform: scale(1.04); pointer-events: none; }
+  .splash svg { width: 132px; height: 132px; transform: rotate(-90deg); }
+  .splash circle { fill: none; stroke-width: 11; stroke-linecap: round; }
+  .splash .trk { stroke: rgba(255,255,255,.07); }
+  .splash .rg { stroke-dasharray: 1; stroke-dashoffset: 1; animation: ringIn 1.2s cubic-bezier(.3,.9,.3,1) forwards; }
+  .splash .rg2 { animation-delay: .15s; } .splash .rg3 { animation-delay: .3s; }
+  .splash h1 { margin: 0; font-family: var(--round); font-size: 34px; animation: splashUp .7s .35s ease-out both; }
+  .splash p { margin: -8px 0 0; color: var(--muted); font-size: 15px; font-weight: 600; animation: splashUp .7s .5s ease-out both; }
+  @keyframes ringIn { to { stroke-dashoffset: var(--to); } }
+  @keyframes splashUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+  @media (prefers-reduced-motion: reduce) { .splash .rg, .splash h1, .splash p { animation-duration: .01s; animation-delay: 0s; } }
 </style>
 </head>
 <body>
+<!-- Opening screen: shown each time the app starts -->
+<div class="splash" id="splash" aria-hidden="true">
+  <svg viewBox="0 0 132 132">
+    <defs>
+      <linearGradient id="spMove" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff2e7e"/><stop offset="1" stop-color="#ff8a3d"/></linearGradient>
+      <linearGradient id="spGo" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#b5ff3b"/><stop offset="1" stop-color="#3ef08a"/></linearGradient>
+      <linearGradient id="spSky" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#67e8f9"/><stop offset="1" stop-color="#38bdf8"/></linearGradient>
+    </defs>
+    <circle class="trk" cx="66" cy="66" r="58"/><circle class="trk" cx="66" cy="66" r="44"/><circle class="trk" cx="66" cy="66" r="30"/>
+    <circle class="rg" pathLength="1" cx="66" cy="66" r="58" stroke="url(#spMove)" style="--to:.18"/>
+    <circle class="rg rg2" pathLength="1" cx="66" cy="66" r="44" stroke="url(#spGo)" style="--to:.3"/>
+    <circle class="rg rg3" pathLength="1" cx="66" cy="66" r="30" stroke="url(#spSky)" style="--to:.1"/>
+  </svg>
+  <h1>Fitness Tracker</h1>
+  <p>Run. Lift. Level up.</p>
+</div>
 <div id="scroller">
 
 <header>
-  <h1 id="pageTitle">Habit Tracker</h1>
+  <h1 id="pageTitle">Fitness Tracker</h1>
   <button class="pill" id="statusPill"><span class="dot" id="statusDot"></span><span id="statusText">On phone</span></button>
   <button class="icon-btn" id="settingsBtn" aria-label="Settings"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
 </header>
@@ -948,7 +1044,7 @@ function pageScrollTo(y, smooth) {
   if (sc) sc.scrollTo({ top: y, behavior: smooth ? 'smooth' : 'auto' });
 }
 // Bump this with every update so you can check which version your phone has loaded (⚙︎ menu)
-const APP_VERSION = '15 Dec 2026, 9:05 pm';
+const APP_VERSION = '16 Dec 2026, 7:30 am';
 /* ---------- Storage ---------- */
 const KEY_DATA = 'habit-tracker:entries';
 const KEY_DIRTY = 'habit-tracker:dirty';
@@ -2876,6 +2972,14 @@ $('exportBtn').addEventListener('click', async () => {
 
 
 $('appVersion').textContent = `Updated ${APP_VERSION}`;
+// Opening screen: fade out after a couple of seconds (tap to skip), then remove it
+(() => {
+  const sp = $('splash');
+  if (!sp) return;
+  const hide = () => { if (sp.classList.contains('out')) return; sp.classList.add('out'); setTimeout(() => sp.remove(), 600); };
+  sp.addEventListener('click', hide);
+  setTimeout(hide, reduceMotion() ? 900 : 2200);
+})();
 // Layout readout for chasing the tab bar bug: tap the version line in ⚙︎ to turn it on or off
 let layoutDebug = readJSON('habit-tracker:layout-debug', false);
 // Measurements of the window each time you come back to the app, to chase the tab bar bug

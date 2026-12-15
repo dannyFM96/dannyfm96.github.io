@@ -923,7 +923,6 @@
       <div><span style="display:inline-block;width:14px;height:14px;border-radius:4px;background:#33ccff"></span>Run or gym day</div>
     </div>
     <p>Run and gym show under the date, with your km and the XP each earned.</p>
-    <p>The number beside each finished week is its weekly bonus or penalty XP, all levels added together.</p>
 
     <div class="btns">
       <button class="btn" id="closeBtn">Done</button>
@@ -939,7 +938,7 @@ function pageScrollTo(y, smooth) {
   if (sc) sc.scrollTo({ top: y, behavior: smooth ? 'smooth' : 'auto' });
 }
 // Bump this with every update so you can check which version your phone has loaded (⚙︎ menu)
-const APP_VERSION = '15 Dec 2026, 8:30 pm';
+const APP_VERSION = '15 Dec 2026, 8:35 pm';
 /* ---------- Storage ---------- */
 const KEY_DATA = 'habit-tracker:entries';
 const KEY_DIRTY = 'habit-tracker:dirty';
@@ -1324,8 +1323,8 @@ function renderCalendar() {
 
   const cal = $('cal');
   cal.innerHTML = '';
-  cal.classList.toggle('no-wk', !calShow.xp);
-  ['M','T','W','T','F','S','S', ...(calShow.xp ? ['Wk'] : [])].forEach(d => {
+  cal.classList.add('no-wk');   // no week column any more
+  ['M','T','W','T','F','S','S'].forEach(d => {
     const el = document.createElement('div'); el.className = 'dow' + (d === 'Wk' ? ' wk' : ''); el.textContent = d; cal.appendChild(el);
   });
   const first = new Date(y, m, 1);
@@ -1355,9 +1354,9 @@ function renderCalendar() {
     cal.appendChild(btn);
     col++;
     if (col === 7 || day === daysIn) {
-      // pad the rest of the last week, then the week's bonus/penalty XP (when XP is shown)
+      // pad the rest of the last week
       for (; col < 7; col++) { const el = document.createElement('div'); el.className = 'day blank'; cal.appendChild(el); }
-      if (calShow.xp) {
+      if (false) {
         const lastInRow = new Date(y, m, day);
         const monday = addDays(lastInRow, -((lastInRow.getDay() + 6) % 7));
         const cell = document.createElement('div');

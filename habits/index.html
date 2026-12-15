@@ -600,6 +600,7 @@
   .day .xp-tag small { font-size: .72em; font-weight: 800; margin-left: .08em; }
   .cal { grid-template-columns: repeat(7, minmax(0, 1fr)) 30px; }
   .cal .day { min-width: 0; overflow: hidden; }
+  .cal.no-wk { grid-template-columns: repeat(7, minmax(0, 1fr)); }
   .day .emo-top { justify-content: center; }
   .week-dot { flex-direction: column; justify-content: center; align-items: flex-end; gap: 3px; }
   .wk-xp { font-family: var(--round); font-weight: 800; font-size: clamp(8px, 2.1cqw, 11px); line-height: 1; white-space: nowrap; }
@@ -922,8 +923,7 @@
       <div><span style="display:inline-block;width:14px;height:14px;border-radius:4px;background:#33ccff"></span>Run or gym day</div>
     </div>
     <p>Run and gym show under the date, with your km and the XP each earned.</p>
-    <p><b>Dot</b> beside each week = your week score, from red (1) to green (10): exercise 5, steps 2.5 and sleep 2.5. Tap a dot to see how it was worked out. A ringed dot means the week is still in progress.</p>
-    <div class="key-scale" id="keyScale"></div>
+    <p>The number beside each finished week is its weekly bonus or penalty XP, all levels added together.</p>
 
     <div class="btns">
       <button class="btn" id="closeBtn">Done</button>
@@ -939,7 +939,7 @@ function pageScrollTo(y, smooth) {
   if (sc) sc.scrollTo({ top: y, behavior: smooth ? 'smooth' : 'auto' });
 }
 // Bump this with every update so you can check which version your phone has loaded (⚙︎ menu)
-const APP_VERSION = '14 Dec 2026, 7:35 pm';
+const APP_VERSION = '15 Dec 2026, 8:30 pm';
 /* ---------- Storage ---------- */
 const KEY_DATA = 'habit-tracker:entries';
 const KEY_DIRTY = 'habit-tracker:dirty';
@@ -1324,7 +1324,8 @@ function renderCalendar() {
 
   const cal = $('cal');
   cal.innerHTML = '';
-  ['M','T','W','T','F','S','S','Wk'].forEach(d => {
+  cal.classList.toggle('no-wk', !calShow.xp);
+  ['M','T','W','T','F','S','S', ...(calShow.xp ? ['Wk'] : [])].forEach(d => {
     const el = document.createElement('div'); el.className = 'dow' + (d === 'Wk' ? ' wk' : ''); el.textContent = d; cal.appendChild(el);
   });
   const first = new Date(y, m, 1);
@@ -1354,19 +1355,18 @@ function renderCalendar() {
     cal.appendChild(btn);
     col++;
     if (col === 7 || day === daysIn) {
-      // pad the rest of the last week, then add the week's dot
+      // pad the rest of the last week, then the week's bonus/penalty XP (when XP is shown)
       for (; col < 7; col++) { const el = document.createElement('div'); el.className = 'day blank'; cal.appendChild(el); }
-      const lastInRow = new Date(y, m, day);
-      const monday = addDays(lastInRow, -((lastInRow.getDay() + 6) % 7));
-      const dot = document.createElement('button');
-      const ws = weekScore(monday);
-      dot.className = 'week-dot' + (ws && ws.inProgress ? ' live' : '');
-      dot.setAttribute('aria-label', ws ? `Week score ${ws.score} out of 10` : 'No week score');
-      dot.innerHTML = ws ? `<span style="background:${ratingColour(ws.score)};color:${ratingColour(ws.score)}"></span>` : '<span></span>';
-      const wb = weekBonus[ymd(monday)];
-      if (wb) dot.innerHTML += `<small class="wk-xp ${wb > 0 ? 'up' : 'down'}">${wb > 0 ? '+' : '−'}${Math.abs(wb)}</small>`;
-      if (ws) dot.addEventListener('click', () => showWeek(monday));
-      cal.appendChild(dot);
+      if (calShow.xp) {
+        const lastInRow = new Date(y, m, day);
+        const monday = addDays(lastInRow, -((lastInRow.getDay() + 6) % 7));
+        const cell = document.createElement('div');
+        cell.className = 'week-dot';
+        const wb = weekBonus[ymd(monday)];
+        if (wb) { cell.innerHTML = `<small class="wk-xp ${wb > 0 ? 'up' : 'down'}">${wb > 0 ? '+' : '−'}${Math.abs(wb)}</small>`;
+          cell.setAttribute('aria-label', `Weekly ${wb > 0 ? 'bonus' : 'penalty'} ${wb} XP`); }
+        cal.appendChild(cell);
+      }
       col = 0;
     }
   }
@@ -2483,15 +2483,8 @@ function drawChart(el, data, opts) {
 
 function drawTrends(weeks) {
   const fmtD = d => d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
-  const scoreEl = $('chartScore'), kmEl = $('chartKm');
-  if (!scoreEl || !weeks.length) return;
-  drawChart(scoreEl, weeks.map(w => ({
-    monday: w.monday,
-    value: w.ws ? w.ws.score : null,
-    colour: w.ws ? ratingColour(w.ws.score) : null,
-    hollow: w.ws && w.ws.inProgress,
-    tip: w.ws ? `Week of ${fmtD(w.monday)}<br><b>${w.ws.score}/10</b>${w.ws.inProgress ? ' so far' : ''}` : `Week of ${fmtD(w.monday)}<br>No data`,
-  })), { type: 'line', max: 10, ticks: [0, 5, 10], aria: 'Week score by week' });
+  const kmEl = $('chartKm');
+  if (!kmEl || !weeks.length) return;
 
   const maxKm = niceMax(Math.max(...weeks.map(w => w.km)));
   drawChart(kmEl, weeks.map(w => ({
@@ -2614,16 +2607,7 @@ function renderStats() {
 
   body.innerHTML = `
     <div class="card">
-      <h2>⭐ Your weeks</h2>
-      <div class="grid">
-        ${weekAvg ? stat(`<span style="color:${ratingColour(Math.round(weekAvg))}">${fmt(weekAvg)}</span>`, `average week score · ${weekCount} weeks`) : ''}
-        ${bestWeek ? stat(bestWeek, 'best week score') : ''}
-      </div>
-    </div>
-    <div class="card">
       <h2>📈 Trends</h2>
-      <div class="chart-title">Week score <span>tap a point</span></div>
-      <div class="chart" id="chartScore"></div>
       <div class="chart-title">Km per week <span>tap a bar</span></div>
       <div class="chart" id="chartKm"></div>
       ${stDays ? '<div class="chart-title">Steps a day (thousands) <span>weekly average</span></div><div class="chart" id="chartSteps"></div>' : ''}
@@ -2851,8 +2835,6 @@ $('exportBtn').addEventListener('click', async () => {
   document.body.appendChild(a); a.click(); a.remove();
 });
 
-$('keyScale').innerHTML = Array.from({ length: 10 }, (_, i) =>
-  `<div style="background:${ratingColour(i + 1)}">${i + 1}</div>`).join('');
 
 $('appVersion').textContent = `Updated ${APP_VERSION}`;
 // Layout readout for chasing the tab bar bug: tap the version line in ⚙︎ to turn it on or off

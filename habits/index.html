@@ -655,6 +655,9 @@
     font-family: var(--round); font-weight: 700; font-size: 14px; padding: 8px 14px; border-radius: 999px; }
   .health-btn:active { transform: scale(.97); }
 
+  /* When iOS gives the app a short window (see checkViewport), blend the tab bar into the strip below */
+  .short-window nav { padding-bottom: 0; background: var(--bg); -webkit-backdrop-filter: none; backdrop-filter: none; }
+
   /* Sliding between tabs */
   main.sliding { will-change: transform; }
 
@@ -945,7 +948,7 @@ function pageScrollTo(y, smooth) {
   if (sc) sc.scrollTo({ top: y, behavior: smooth ? 'smooth' : 'auto' });
 }
 // Bump this with every update so you can check which version your phone has loaded (⚙︎ menu)
-const APP_VERSION = '15 Dec 2026, 8:58 pm';
+const APP_VERSION = '15 Dec 2026, 9:05 pm';
 /* ---------- Storage ---------- */
 const KEY_DATA = 'habit-tracker:entries';
 const KEY_DIRTY = 'habit-tracker:dirty';
@@ -1715,17 +1718,30 @@ function showXPGain(key, delta, i) {
 // leaving a strip under the tab bar that the page can't draw into. A fresh load gets the full
 // window back, so if the window comes back short, reload once (drafts are saved, nothing is lost).
 let vpMax = readJSON('habit-tracker:vp-max', {});
+// The unfolded Duo: when the app goes to the app switcher iOS briefly lays it out folded (portrait,
+// 82pt status-bar inset). Coming back, WebKit keeps that 82pt inset, so the window is 82pt shorter
+// than the screen (innerHeight 587 vs outerHeight 669) and nothing fixed can draw in the strip.
+// 1) Nudge WebKit to recalculate by flipping the viewport's safe-area setting and back.
+// 2) If it's still short, tuck the tab bar in: no home-indicator padding and the page colour,
+//    so the strip below reads as part of the bar instead of a gap.
+const vpMeta = document.querySelector('meta[name=viewport]'), vpBase = vpMeta.content;
+let vpNudged = 0;
 function checkViewport() {
   const w = String(Math.round(window.innerWidth)), h = window.innerHeight;
   const ae = document.activeElement, typing = ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName);
   if (typing || document.hidden) return;
-  if (h > (vpMax[w] || 0)) { vpMax[w] = h; writeJSON('habit-tracker:vp-max', vpMax); return; }
-  const short = vpMax[w] - h > 40;
-  const lastReload = Number(sessionStorage.getItem('vp-reload') || 0);
-  if (short && Date.now() - lastReload > 15000) {
-    sessionStorage.setItem('vp-reload', String(Date.now()));
-    location.reload();
+  if (h > (vpMax[w] || 0)) { vpMax[w] = h; writeJSON('habit-tracker:vp-max', vpMax); }
+  const full = Math.max(window.outerHeight || 0, vpMax[w] || 0);
+  const short = navigator.standalone && full - h > 40;
+  if (short && Date.now() - vpNudged > 3000) {
+    vpNudged = Date.now();
+    vpMeta.content = vpBase.replace('viewport-fit=cover', 'viewport-fit=auto');
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      vpMeta.content = vpBase;
+      setTimeout(checkViewport, 400);
+    }));
   }
+  document.documentElement.classList.toggle('short-window', !!short);
 }
 window.addEventListener('resize', checkViewport);
 window.addEventListener('orientationchange', () => setTimeout(checkViewport, 300));

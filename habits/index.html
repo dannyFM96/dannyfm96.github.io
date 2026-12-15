@@ -863,6 +863,15 @@
   .lv-track.mini { height: 6px; margin: 4px 0 3px; }
   .pc-lv small { color: var(--muted); font-size: 10.5px; font-weight: 600; }
   .pc-head > div:nth-child(2) { min-width: 0; padding-right: 120px; }
+
+  /* Today: Sync Data is the main action; manual entry tucked away at the bottom */
+  .health-btn { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; margin: 0 0 14px;
+    padding: 15px 18px; border-radius: 18px; border: 0 !important; font-size: 17px; font-weight: 800;
+    background: var(--grad-sky) !important; color: #04202b !important; box-shadow: 0 10px 26px rgba(34,211,238,.28) !important; }
+  .entry-head { font-family: var(--round); font-weight: 800; font-size: 15px; color: var(--cyan); margin: 0 4px 8px; }
+  .entry-head[hidden], #entryBox[hidden], .manual-toggle[hidden] { display: none; }
+  .manual-toggle { display: block; margin: 6px auto 0; border: 0; background: none; padding: 10px 14px;
+    color: var(--muted); font-size: 14px; font-weight: 600; }
 </style>
 </head>
 <body>
@@ -947,6 +956,9 @@
     </div>
     <button class="health-btn" id="healthBtn">⌚ Sync Data</button>
 
+    <!-- Run/gym entry: hidden until you open "Log manually", sync brings in something to check, or you edit -->
+    <div id="entryBox" hidden>
+    <div class="entry-head" id="entryHead">Check and submit</div>
     <div class="card">
       <div class="row">
         <div class="emoji">👟</div>
@@ -971,6 +983,7 @@
         <p class="sb-note" id="sbNote"></p>
       </div>
     </div>
+    </div>
 
     <div class="card" id="weekCard">
       <div class="wp-head">
@@ -989,6 +1002,7 @@
     </div>
 
     <div class="saved-note" id="savedNote"></div>
+    <button class="manual-toggle" id="manualToggle">Log manually ▾</button>
   </section>
 
   <!-- CALENDAR -->
@@ -1112,7 +1126,7 @@ function pageScrollTo(y, smooth) {
   if (sc) sc.scrollTo({ top: y, behavior: smooth ? 'smooth' : 'auto' });
 }
 // Bump this with every update so you can check which version your phone has loaded (⚙︎ menu)
-const APP_VERSION = '16 Dec 2026, 8:10 am';
+const APP_VERSION = '16 Dec 2026, 8:25 am';
 /* ---------- Storage ---------- */
 const KEY_DATA = 'habit-tracker:entries';
 const KEY_DIRTY = 'habit-tracker:dirty';
@@ -1204,8 +1218,24 @@ function dayXPByTrack(ds) {
   return Object.fromEntries(Object.entries(LEVEL_RULES).map(([k, R]) => [k, R.weekXP(all) - R.weekXP(without)]));
 }
 const dayXP = ds => Object.values(dayXPByTrack(ds)).reduce((a, b) => a + b, 0);
+// Where the run/gym entry shows: null (hidden), 'top' (to check and submit, e.g. after Sync Data
+// or Edit) or 'bottom' (opened by hand with "Log manually")
+let entryOpen = null, entryFor = null;
+function layoutEntry(locked) {
+  if (entryFor !== viewDate) { entryFor = viewDate; entryOpen = drafts[viewDate] ? 'top' : null; }
+  const box = $('entryBox'), tog = $('manualToggle');
+  if (locked) { box.hidden = true; tog.hidden = true; return; }
+  if (drafts[viewDate] && !entryOpen) entryOpen = 'top';   // something to confirm (e.g. from Apple Health)
+  box.hidden = !entryOpen;
+  const anchor = entryOpen === 'bottom' ? tog : $('healthBtn');
+  if (box.previousElementSibling !== anchor) anchor.after(box);
+  $('entryHead').hidden = entryOpen !== 'top';
+  tog.hidden = entryOpen === 'top';
+  tog.textContent = entryOpen === 'bottom' ? 'Hide manual entry ▴' : 'Log manually ▾';
+}
 function renderSubmitBar() {
   const locked = isLocked(), submitted = isSubmitted(viewDate);
+  layoutEntry(locked);
   $('tab-today').classList.toggle('locked', locked);
   $('submittedBar').hidden = !locked;
   $('sbOpen').hidden = locked;
@@ -1232,6 +1262,7 @@ function renderSubmitBar() {
   }
 }
 function submitDay() {
+  entryOpen = null;
   const ds = viewDate, d = drafts[ds] || Object.fromEntries(FORM_FIELDS.map(f => [f, getEntry(ds)[f] ?? (f === 'dinner' ? '' : 0)]));
   delete drafts[ds]; saveDrafts();
   const before = computeLevels();
@@ -3159,7 +3190,13 @@ renderCalSettings();
 // Submit / Edit / Cancel on the Today page
 $('sbSubmit').addEventListener('click', submitDay);
 $('sbEdit').addEventListener('click', () => { startEdit(); renderToday(); });
-$('sbCancel').addEventListener('click', () => { delete drafts[viewDate]; saveDrafts(); renderToday(); });
+$('sbCancel').addEventListener('click', () => { delete drafts[viewDate]; saveDrafts(); entryOpen = null; renderToday(); });
+$('manualToggle').addEventListener('click', () => {
+  if (entryOpen === 'bottom') { entryOpen = null; if (!isSubmitted(viewDate)) { delete drafts[viewDate]; saveDrafts(); } renderToday(); return; }
+  entryOpen = 'bottom'; renderToday();
+  setTimeout(() => $('entryBox').scrollIntoView({ behavior: reduceMotion() ? 'auto' : 'smooth', block: 'center' }), 60);
+});
+
 
 renderSoundSetting();
 renderPlayer();

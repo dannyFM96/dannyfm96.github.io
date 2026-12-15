@@ -600,6 +600,10 @@
   .day .xp-tag small { font-size: .72em; font-weight: 800; margin-left: .08em; }
   .cal { grid-template-columns: repeat(7, minmax(0, 1fr)) 30px; }
   .cal .day { min-width: 0; overflow: hidden; }
+  /* Weekends a shade lighter; public holidays get a small marker in the corner */
+  .cal .day.weekend:not(.active-day) { background: color-mix(in srgb, var(--card) 82%, #8d92a3); }
+  .cal .day.holiday:not(.active-day) { box-shadow: inset 0 0 0 1px rgba(255,212,59,.35); }
+  .cal .day .hol { position: absolute; top: 3px; left: 3px; font-size: clamp(7px, 2cqw, 11px); line-height: 1; }
   .cal.no-wk { grid-template-columns: repeat(7, minmax(0, 1fr)); }
   .day .emo-top { justify-content: center; }
   .week-dot { flex-direction: column; justify-content: center; align-items: flex-end; gap: 3px; }
@@ -921,6 +925,8 @@
       <div><span class="k-big">👟</span>Run</div>
       <div><span class="k-big">🏋️</span>Gym</div>
       <div><span style="display:inline-block;width:14px;height:14px;border-radius:4px;background:#33ccff"></span>Run or gym day</div>
+      <div><span style="display:inline-block;width:14px;height:14px;border-radius:4px;background:color-mix(in srgb, var(--card) 82%, #8d92a3)"></span>Weekend</div>
+      <div><span class="k-big">🎄</span>Public holiday (Qld)</div>
     </div>
     <p>Run and gym show under the date, with your km and the XP each earned.</p>
 
@@ -938,7 +944,7 @@ function pageScrollTo(y, smooth) {
   if (sc) sc.scrollTo({ top: y, behavior: smooth ? 'smooth' : 'auto' });
 }
 // Bump this with every update so you can check which version your phone has loaded (⚙︎ menu)
-const APP_VERSION = '15 Dec 2026, 8:35 pm';
+const APP_VERSION = '15 Dec 2026, 8:45 pm';
 /* ---------- Storage ---------- */
 const KEY_DATA = 'habit-tracker:entries';
 const KEY_DIRTY = 'habit-tracker:dirty';
@@ -1283,6 +1289,20 @@ function flashSaved() {
 /* ---------- Calendar tab ---------- */
 let calMonth = (() => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1); })();
 
+// Queensland public holidays (qld.gov.au) — [name, small marker]. Ekka is Brisbane only;
+// Christmas Eve is 6pm to midnight.
+const QLD_HOLIDAYS = {
+  '2026-01-01': ["New Year's Day", '🎆'], '2026-01-26': ['Australia Day', '🇦🇺'],
+  '2026-04-03': ['Good Friday', '🐣'], '2026-04-04': ['Day after Good Friday', '🐣'], '2026-04-05': ['Easter Sunday', '🐣'], '2026-04-06': ['Easter Monday', '🐣'],
+  '2026-04-25': ['Anzac Day', '🌺'], '2026-05-04': ['Labour Day', '🛠️'], '2026-08-12': ['Royal Queensland Show (Brisbane)', '🎡'],
+  '2026-10-05': ["King's Birthday", '👑'], '2026-12-24': ['Christmas Eve (from 6pm)', '🎄'], '2026-12-25': ['Christmas Day', '🎄'],
+  '2026-12-26': ['Boxing Day', '🎁'], '2026-12-28': ['Boxing Day holiday', '🎁'],
+  '2027-01-01': ["New Year's Day", '🎆'], '2027-01-26': ['Australia Day', '🇦🇺'],
+  '2027-03-26': ['Good Friday', '🐣'], '2027-03-27': ['Day after Good Friday', '🐣'], '2027-03-28': ['Easter Sunday', '🐣'], '2027-03-29': ['Easter Monday', '🐣'],
+  '2027-04-26': ['Anzac Day holiday', '🌺'], '2027-05-03': ['Labour Day', '🛠️'], '2027-08-11': ['Royal Queensland Show (Brisbane)', '🎡'],
+  '2027-10-04': ["King's Birthday", '👑'], '2027-12-24': ['Christmas Eve (from 6pm)', '🎄'], '2027-12-25': ['Christmas Day', '🎄'],
+  '2027-12-26': ['Boxing Day', '🎁'], '2027-12-27': ['Christmas Day holiday', '🎄'], '2027-12-28': ['Boxing Day holiday', '🎁'],
+};
 // Run & gym under the date; tiny drink (top-left) and meal (top-right) in the corners
 function emojisFor(e, xp) {
   const km = e.run && e.km > 0 ? `<span class="km-tag">${fmt(e.km)} km</span>` : '';
@@ -1344,9 +1364,12 @@ function renderCalendar() {
     const e = getEntry(ds);
     const btn = document.createElement('button');
     // Blue when you ran or went to the gym that day
-    btn.className = 'day' + (ds === t ? ' today' : '') + (ds > t ? ' future' : '') + (e.run || e.gym ? ' active-day' : '');
+    const dow = new Date(y, m, day).getDay(), hol = QLD_HOLIDAYS[ds];
+    btn.className = 'day' + (ds === t ? ' today' : '') + (ds > t ? ' future' : '') + (e.run || e.gym ? ' active-day' : '')
+      + (dow === 0 || dow === 6 ? ' weekend' : '') + (hol ? ' holiday' : '');
+    if (hol) btn.title = hol[0];
     const dxp = calShow.xp && ds <= t && (e.run || e.gym) ? dayXPByTrack(ds) : null;
-    btn.innerHTML = `<span class="num">${day}</span>${emojisFor(e, dxp)}`;
+    btn.innerHTML = `<span class="num">${day}</span>${emojisFor(e, dxp)}` + (hol ? `<span class="hol" aria-label="${hol[0]}">${hol[1]}</span>` : '');
     if (ds < t) btn.addEventListener('click', () => showDay(ds));
     else if (ds === t) btn.addEventListener('click', () => showDay(ds));
     else btn.disabled = true;
@@ -2152,7 +2175,7 @@ function showDay(ds) {
       <div class="big${active ? '' : ' none'}" style="${active ? 'background:#33ccff' : ''}">${active ? '💪' : '–'}</div>
       <div>
         <h2>${d.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</h2>
-        <p>${active ? 'Active day' : 'Rest day'}</p>
+        <p>${active ? 'Active day' : 'Rest day'}${QLD_HOLIDAYS[ds] ? ` · ${QLD_HOLIDAYS[ds][1]} ${QLD_HOLIDAYS[ds][0]}` : ''}</p>
       </div>
     </div>
     <div class="day-list">

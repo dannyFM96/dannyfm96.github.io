@@ -1171,7 +1171,6 @@
       <button class="btn" id="closeBtn">Done</button>
     </div>
     <p class="app-version" id="appVersion"></p>
-    <button class="day-edit-link" id="copyLayout">Copy layout info</button>
   </div>
 </div>
 
@@ -1182,7 +1181,7 @@ function pageScrollTo(y, smooth) {
   if (sc) sc.scrollTo({ top: y, behavior: smooth ? 'smooth' : 'auto' });
 }
 // Bump this with every update so you can check which version your phone has loaded (⚙︎ menu)
-const APP_VERSION = '16 Dec 2026, 8:45 am';
+const APP_VERSION = '16 Dec 2026, 8:50 am';
 /* ---------- Storage ---------- */
 const KEY_DATA = 'habit-tracker:entries';
 const KEY_DIRTY = 'habit-tracker:dirty';
@@ -3205,70 +3204,6 @@ $('appVersion').textContent = `Updated ${APP_VERSION}`;
   sp.addEventListener('click', hide);
   setTimeout(hide, reduceMotion() ? 900 : 2200);
 })();
-// Layout readout for chasing the tab bar bug: tap the version line in ⚙︎ to turn it on or off
-let layoutDebug = readJSON('habit-tracker:layout-debug', false);
-// Measurements of the window each time you come back to the app, to chase the tab bar bug
-function layoutNow(tag) {
-  const probe = document.createElement('div');
-  probe.style.cssText = 'position:fixed;top:0;height:env(safe-area-inset-bottom);width:1px;padding-top:env(safe-area-inset-top);visibility:hidden';
-  document.body.appendChild(probe);
-  const sat = parseFloat(getComputedStyle(probe).paddingTop), sab = probe.offsetHeight - sat;
-  probe.remove();
-  const vv = window.visualViewport || {}, nav = document.querySelector('nav').getBoundingClientRect();
-  const unit = u => { const d = document.createElement('div'); d.style.cssText = `position:absolute;top:0;width:1px;height:100${u};visibility:hidden`; document.body.appendChild(d); const h = d.offsetHeight; d.remove(); return h; };
-  return { tag, outer: [outerWidth, outerHeight], avail: [screen.availWidth, screen.availHeight],
-    units: { vh: unit('vh'), svh: unit('svh'), lvh: unit('lvh'), dvh: unit('dvh') },
-    body: Math.round(document.body.getBoundingClientRect().height), vpMax, t: new Date().toLocaleTimeString(), inner: [innerWidth, innerHeight], visual: [Math.round(vv.width), Math.round(vv.height), Math.round(vv.offsetTop || 0)],
-    client: [document.documentElement.clientWidth, document.documentElement.clientHeight], screen: [screen.width, screen.height],
-    orient: (screen.orientation || {}).type || window.orientation, safe: [sat, sab], nav: [Math.round(nav.top), Math.round(nav.bottom)],
-    scrollY, dpr: devicePixelRatio, standalone: !!navigator.standalone };
-}
-let layoutLog = readJSON('habit-tracker:layout-log', []);
-function logLayout(tag) {
-  layoutLog.push(layoutNow(tag));
-  layoutLog = layoutLog.slice(-24);
-  writeJSON('habit-tracker:layout-log', layoutLog);
-}
-document.addEventListener('visibilitychange', () => {
-  if (document.hidden) { logLayout('leaving'); return; }
-  logLayout('back 0s'); setTimeout(() => logLayout('back 0.5s'), 500); setTimeout(() => logLayout('back 2s'), 2000);
-});
-window.addEventListener('resize', () => logLayout('resize'));
-setTimeout(() => logLayout('opened'), 800);
-$('copyLayout').addEventListener('click', async () => {
-  const txt = JSON.stringify({ version: APP_VERSION, ua: navigator.userAgent, now: layoutNow('now'), log: layoutLog });
-  try { await navigator.clipboard.writeText(txt); toast('Layout info copied. Paste it to Claude.'); }
-  catch (err) { prompt('Copy this:', txt); }
-});
-function renderLayoutDebug() {
-  let el = document.getElementById('layoutDebug');
-  if (!layoutDebug) { if (el) el.remove(); return; }
-  if (!el) {
-    el = document.createElement('div'); el.id = 'layoutDebug';
-    el.style.cssText = 'position:fixed;left:8px;top:calc(env(safe-area-inset-top) + 60px);z-index:99;background:rgba(0,0,0,.8);color:#7cf;font:11px/1.35 ui-monospace,Menlo,monospace;padding:6px 8px;border-radius:8px;pointer-events:none;white-space:pre';
-    document.body.appendChild(el);
-  }
-  const probe = document.createElement('div');
-  probe.style.cssText = 'position:fixed;top:0;height:env(safe-area-inset-bottom);width:1px;padding-top:env(safe-area-inset-top);visibility:hidden';
-  document.body.appendChild(probe);
-  const sab = probe.offsetHeight - parseFloat(getComputedStyle(probe).paddingTop), sat = parseFloat(getComputedStyle(probe).paddingTop);
-  probe.remove();
-  const vv = window.visualViewport || {}, nav = document.querySelector('nav').getBoundingClientRect(), sc = $('scroller').getBoundingClientRect();
-  el.textContent = [
-    `inner ${innerWidth}×${innerHeight}  (best ${vpMax[String(Math.round(innerWidth))] || '?'})`,
-    `visual ${Math.round(vv.width)}×${Math.round(vv.height)} top ${Math.round(vv.offsetTop || 0)}`,
-    `client ${document.documentElement.clientWidth}×${document.documentElement.clientHeight}`,
-    `screen ${screen.width}×${screen.height}  scrollY ${scrollY}`,
-    `safe top ${sat} bottom ${sab}`,
-    `nav ${Math.round(nav.top)}–${Math.round(nav.bottom)}  scroller ${Math.round(sc.top)}–${Math.round(sc.bottom)}`,
-    `standalone ${!!navigator.standalone}  ${new Date().toLocaleTimeString()}`,
-  ].join('\n');
-}
-$('appVersion').addEventListener('click', () => { layoutDebug = !layoutDebug; writeJSON('habit-tracker:layout-debug', layoutDebug); renderLayoutDebug(); });
-['resize', 'focus', 'pageshow'].forEach(ev => window.addEventListener(ev, () => setTimeout(renderLayoutDebug, 50)));
-document.addEventListener('visibilitychange', () => setTimeout(renderLayoutDebug, 50));
-setInterval(() => { if (layoutDebug && !document.hidden) renderLayoutDebug(); }, 1000);
-renderLayoutDebug();
 
 renderCalSettings();
 

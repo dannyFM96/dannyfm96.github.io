@@ -928,6 +928,12 @@
     .overlay.open, .overlay.open > .sheet, .tab.active > *, #statsBody > *, #entryBox, .sb-locked, .cal.cal-in .day { animation: none !important; }
     .success-pop circle, .success-pop path { stroke-dashoffset: 0; }
   }
+
+  .health-btn { margin-bottom: 4px; }
+  .health-btn.busy { opacity: .85; }
+  .health-btn .spin { width: 16px; height: 16px; border-radius: 50%; border: 2.5px solid rgba(4,32,43,.25); border-top-color: #04202b; animation: spin .7s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .run-shortcut { display: block; margin: 0 auto 12px; border: 0; background: none; padding: 6px 10px; color: var(--muted); opacity: .75; font-size: 12.5px; font-weight: 600; }
 </style>
 </head>
 <body>
@@ -1011,6 +1017,7 @@
       </div>
     </div>
     <button class="health-btn" id="healthBtn">⌚ Sync Data</button>
+    <button class="run-shortcut" id="runShortcut">Missing a workout? Run the shortcut</button>
 
     <!-- Run/gym entry: hidden until you open "Log manually", sync brings in something to check, or you edit -->
     <div id="entryBox" hidden>
@@ -1181,7 +1188,7 @@ function pageScrollTo(y, smooth) {
   if (sc) sc.scrollTo({ top: y, behavior: smooth ? 'smooth' : 'auto' });
 }
 // Bump this with every update so you can check which version your phone has loaded (⚙︎ menu)
-const APP_VERSION = '16 Dec 2026, 8:50 am';
+const APP_VERSION = '16 Dec 2026, 9:10 am';
 /* ---------- Storage ---------- */
 const KEY_DATA = 'habit-tracker:entries';
 const KEY_DIRTY = 'habit-tracker:dirty';
@@ -3130,11 +3137,22 @@ function applyHealth(days) {
     added.map(h => `${day(h.date)}: ${[h.run && `👟 ${h.km ? fmt(h.km) + ' km' : 'Run'}`, h.gym && '🏋️ Gym'].filter(Boolean).join(' · ')}`).join('\n')
     + '\nCheck and submit.');
 }
-$('healthBtn').addEventListener('click', () => {
+// Sync Data: fetch the latest from the sheet (an iPhone automation runs Habits Sync in the background)
+$('healthBtn').addEventListener('click', async () => {
   if (!sheetUrl) { toast('Connect your Google Sheet in ⚙︎ first.'); return; }
+  const btn = $('healthBtn');
+  if (btn.classList.contains('busy')) return;
+  btn.classList.add('busy'); btn.innerHTML = '<span class="spin"></span> Syncing…';
+  sessionStorage.setItem('health-asked', String(Date.now()));
+  try { await sync(true); } finally {
+    btn.classList.remove('busy'); btn.innerHTML = '⌚ Sync Data';
+    if (healthAsked()) { clearHealthAsked(); if ($('statusText').textContent === 'Sync problem') toast('Couldn\'t reach your sheet. Try again in a moment.'); }
+  }
+});
+// Backup: run the shortcut yourself (opens the Shortcuts app)
+$('runShortcut').addEventListener('click', () => {
   sessionStorage.setItem('health-asked', String(Date.now()));
   location.href = 'shortcuts://run-shortcut?name=' + encodeURIComponent(SHORTCUT_NAME);
-  // When you come back, the app syncs and pulls in the workouts
 });
 
 /* ---------- Settings ---------- */

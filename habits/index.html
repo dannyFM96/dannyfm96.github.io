@@ -945,7 +945,7 @@ function pageScrollTo(y, smooth) {
   if (sc) sc.scrollTo({ top: y, behavior: smooth ? 'smooth' : 'auto' });
 }
 // Bump this with every update so you can check which version your phone has loaded (⚙︎ menu)
-const APP_VERSION = '15 Dec 2026, 8:50 pm';
+const APP_VERSION = '15 Dec 2026, 8:58 pm';
 /* ---------- Storage ---------- */
 const KEY_DATA = 'habit-tracker:entries';
 const KEY_DIRTY = 'habit-tracker:dirty';
@@ -2870,7 +2870,10 @@ function layoutNow(tag) {
   const sat = parseFloat(getComputedStyle(probe).paddingTop), sab = probe.offsetHeight - sat;
   probe.remove();
   const vv = window.visualViewport || {}, nav = document.querySelector('nav').getBoundingClientRect();
-  return { tag, t: new Date().toLocaleTimeString(), inner: [innerWidth, innerHeight], visual: [Math.round(vv.width), Math.round(vv.height), Math.round(vv.offsetTop || 0)],
+  const unit = u => { const d = document.createElement('div'); d.style.cssText = `position:absolute;top:0;width:1px;height:100${u};visibility:hidden`; document.body.appendChild(d); const h = d.offsetHeight; d.remove(); return h; };
+  return { tag, outer: [outerWidth, outerHeight], avail: [screen.availWidth, screen.availHeight],
+    units: { vh: unit('vh'), svh: unit('svh'), lvh: unit('lvh'), dvh: unit('dvh') },
+    body: Math.round(document.body.getBoundingClientRect().height), vpMax, t: new Date().toLocaleTimeString(), inner: [innerWidth, innerHeight], visual: [Math.round(vv.width), Math.round(vv.height), Math.round(vv.offsetTop || 0)],
     client: [document.documentElement.clientWidth, document.documentElement.clientHeight], screen: [screen.width, screen.height],
     orient: (screen.orientation || {}).type || window.orientation, safe: [sat, sab], nav: [Math.round(nav.top), Math.round(nav.bottom)],
     scrollY, dpr: devicePixelRatio, standalone: !!navigator.standalone };

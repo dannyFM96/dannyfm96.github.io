@@ -278,8 +278,8 @@ function route(){
 }
 addEventListener('hashchange',route);
 
-/* music: We Wish You a Merry Christmas (traditional), silly kazoo arrangement made for this page */
-const au=new Audio('merry-christmas.mp3');au.loop=true;au.preload='auto';au.volume=.6;
+/* music: Deck the Halls (traditional), deliberately unhinged arrangement made for this page */
+const au=new Audio('deck-the-halls.mp3');au.loop=true;au.preload='auto';au.volume=.6;
 let playing=false,userStopped=false;
 function showState(){$('music').setAttribute('aria-pressed',String(playing));$('musicLabel').textContent=playing?'Pause music':'Play music'}
 function play(){

@@ -118,9 +118,9 @@ input,select{width:100%;min-height:48px;font-size:16px;padding:10px 12px;border-
 <script>
 /* Google Form setup: fill these in */
 const CONFIG={
-  formAction:'',   // https://docs.google.com/forms/d/e/FORM_ID/formResponse
-  entry:'',        // entry.123456789
-  csv:''           // published sheet link ending in output=csv
+  formAction:'https://docs.google.com/forms/d/e/1FAIpQLSekkHgrNji-9fkhzukDKmaP2hdSa88aZ0FdJH5mjb7t-D1vSw/formResponse',   // https://docs.google.com/forms/d/e/FORM_ID/formResponse
+  entry:'entry.508492552',        // entry.123456789
+  csv:'https://docs.google.com/spreadsheets/d/1JRlpCkzHBrAr63k3CceS-x4hVxLDV-LYyZfrZNUiF48/gviz/tq?tqx=out:csv&gid=538517589'           // published sheet link ending in output=csv
 };
 {
 const TEAMS=['Will & Isobel','Josh & Siân','George & Juliette','Dan & Maddy','Brick'];
@@ -222,7 +222,7 @@ async function pull(){
     const r=await fetch(CONFIG.csv+(CONFIG.csv.includes('?')?'&':'?')+'t='+Date.now(),{cache:'no-store'});
     if(!r.ok)throw 0;
     const rows=parseCSV(await r.text());
-    const col=Math.max(0,rows[0]?.findIndex(h=>h.trim().toLowerCase()==='vote'));
+    let col=rows[0]?rows[0].findIndex(h=>h.trim().toLowerCase()==='vote'):-1;if(col<0)col=1;
     sheetVotes=rows.slice(1).map(x=>{try{return JSON.parse(x[col])}catch(e){return null}}).filter(valid);
     merge();
   }catch(e){if(!votes.length)$('count').textContent="Couldn't load votes yet";}

@@ -66,23 +66,24 @@ input,select{width:100%;min-height:48px;font-size:16px;padding:10px 12px;border-
 .b.on{color:var(--red)}.b.on:nth-child(even){color:#d99a12}
 .b:hover{transform:scale(1.12)}
 .row.missing>span{color:var(--red)}
-.submit{display:block;width:100%;margin-top:20px;min-height:54px;border:0;border-radius:14px;background:var(--red);color:#fff;font-weight:800;font-size:18px;cursor:pointer;box-shadow:0 4px 0 #8a0b20}
-.submit:disabled{opacity:.6;cursor:wait}
-.msg{margin:12px 0 0;font-weight:700;min-height:1.5em}
-.msg.ok{color:light-dark(#11703f,#7ee2a8)}.msg.err{color:var(--red)}
+.save{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding-top:12px;border-top:1px solid var(--line)}
+.sv{min-height:46px;padding:8px 22px;border:0;border-radius:12px;background:var(--red);color:#fff;font-weight:800;font-size:16px;cursor:pointer;box-shadow:0 3px 0 #8a0b20}
+.sv:disabled{opacity:.6;cursor:wait}
+.card.done{border-color:light-dark(#9fd3b4,#3f8f66)}
+.stat{font-weight:700;font-size:15px}
+.stat.ok{color:light-dark(#11703f,#7ee2a8)}.stat.err{color:var(--red)}.stat.warn{color:light-dark(#8a5a00,var(--gold))}
+.prog{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin:0 0 14px;font-weight:800}
+.fresh{min-height:44px;padding:6px 14px;border-radius:999px;border:2px solid var(--line);background:none;color:var(--ink);font-weight:700;cursor:pointer}
 </style>
 <section id="vote" class="panel">
   <div class="banner" id="banner"></div>
-  <p class="note">Score each cocktail from 1 to 5 baubles. Voting again under the same name replaces your earlier vote. New votes can take a few minutes to show on the leaderboard.</p>
-  <form id="form" novalidate>
-    <div class="who">
-      <div><label for="name">Your name</label><input id="name" autocomplete="given-name" maxlength="40" placeholder="e.g. Sam"></div>
-      <div><label for="team">Your team</label><select id="team"><option value="">Just a guest</option></select></div>
-    </div>
-    <div class="cards" id="cards"></div>
-    <button class="submit" id="submit" type="submit">Cast my votes</button>
-    <p class="msg" id="msg" role="status"></p>
-  </form>
+  <p class="note">Score each cocktail as it comes out: pick 1 to 5 baubles for each category, then tap Save. You can come back and change a score any time.</p>
+  <div class="who">
+    <div><label for="name">Your name</label><input id="name" autocomplete="given-name" maxlength="40" placeholder="e.g. Sam"></div>
+    <div><label for="team">Your team</label><select id="team"><option value="">Just a guest</option></select></div>
+  </div>
+  <div class="prog"><span id="prog" role="status"></span><button class="fresh" id="fresh" type="button">New voter on this phone</button></div>
+  <div class="cards" id="cards"></div>
 </section>
 
 <style>
@@ -128,8 +129,12 @@ const CATS=['Presentation','Taste','Creativity'];
 const BAUBLE='<svg viewBox="0 0 24 28" aria-hidden="true"><rect x="9" y="0" width="6" height="5" rx="1.5"/><circle cx="12" cy="16" r="10.5"/></svg>';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let st={name:'',team:'',scores:{}};
-let votes=[],mode='loading',db=null,revealed=false;
+let me={name:'',team:'',saved:{}},draft={};
+let votes=[],mode='loading',revealed=false;
+const slug=s=>String(s).toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,40);
+function loadMe(){try{const d=JSON.parse(localStorage.getItem('xmasMe')||'null');if(d&&typeof d==='object')me={name:d.name||'',team:d.team||'',saved:d.saved||{}}}catch(e){}}
+function saveMe(){try{localStorage.setItem('xmasMe',JSON.stringify(me))}catch(e){}}
+function resetDraft(){draft={};for(const k in me.saved)draft[k]=me.saved[k].slice()}
 
 /* fairy lights */
 const cols=['#ff4d5e','#f2c14e','#5ad1ff','#7ee2a8','#ff9de2'];
@@ -140,67 +145,86 @@ $('lights').innerHTML=lh;
 /* team select */
 $('team').insertAdjacentHTML('beforeend',TEAMS.map((t,i)=>`<option value="${i}">${esc(t)}</option>`).join(''));
 
-function renderCards(){
-  $('cards').innerHTML=TEAMS.map((t,ti)=>{
-    const own=st.team===String(ti);
-    const body=own?'<p class="skip">Your team, so no voting for yourselves.</p>':CATS.map((c,ci)=>{
-      const cur=st.scores[ti]?.[ci]||0;
-      return `<div class="row" id="r${ti}${ci}"><span>${c}</span><div class="baubles" role="group" aria-label="${esc(t)} ${c}">${[1,2,3,4,5].map(v=>`<button type="button" class="b${cur>=v?' on':''}" data-t="${ti}" data-c="${ci}" data-v="${v}" aria-label="${v} out of 5" aria-pressed="${cur===v}">${BAUBLE}</button>`).join('')}</div></div>`;
-    }).join('');
-    return `<article class="card${own?' own':''}"><h3>${esc(t)}</h3>${body}</article>`;
+function cardHTML(t,ti){
+  const own=me.team===String(ti);
+  if(own)return `<article class="card own" id="c${ti}"><h3>${esc(t)}</h3><p class="skip">Your team, so no voting for yourselves.</p></article>`;
+  const rows=CATS.map((c,ci)=>{
+    const cur=draft[ti]?.[ci]||0;
+    return `<div class="row" id="r${ti}${ci}"><span>${c}</span><div class="baubles" role="group" aria-label="${esc(t)} ${c}">${[1,2,3,4,5].map(v=>`<button type="button" class="b${cur>=v?' on':''}" data-t="${ti}" data-c="${ci}" data-v="${v}" aria-label="${v} out of 5" aria-pressed="${cur===v}">${BAUBLE}</button>`).join('')}</div></div>`;
   }).join('');
+  return `<article class="card" id="c${ti}"><h3>${esc(t)}</h3>${rows}<div class="save"><button type="button" class="sv" data-save="${ti}">Save score</button><span class="stat" id="s${ti}"></span></div></article>`;
 }
-function syncForm(){$('name').value=st.name;$('team').value=st.team;renderCards()}
+function renderCards(){$('cards').innerHTML=TEAMS.map(cardHTML).join('');TEAMS.forEach((t,ti)=>cardState(ti));progress()}
+const same=(a,b)=>a&&b&&a.length===3&&[0,1,2].every(i=>a[i]===b[i]);
+function cardState(ti,msg,cls){
+  const st=$('s'+ti);if(!st)return;
+  const saved=me.saved[ti],d=draft[ti];
+  $('c'+ti).classList.toggle('done',!!saved&&same(saved,d));
+  st.parentNode.querySelector('.sv').textContent=saved?'Update score':'Save score';
+  if(msg){st.textContent=msg;st.className='stat '+(cls||'');return}
+  if(saved&&same(saved,d)){st.textContent='Saved';st.className='stat ok'}
+  else if(saved){st.textContent='Changes not saved yet';st.className='stat warn'}
+  else{st.textContent='';st.className='stat'}
+}
+function progress(){
+  const todo=TEAMS.filter((t,ti)=>me.team!==String(ti)).length;
+  const done=Object.keys(me.saved).filter(k=>me.team!==k).length;
+  $('prog').textContent=done?`You've scored ${done} of ${todo} cocktails`:'No cocktails scored yet';
+}
+function syncForm(){$('name').value=me.name;$('team').value=me.team;resetDraft();renderCards()}
 
-$('cards').addEventListener('click',e=>{
-  const b=e.target.closest('.b');if(!b)return;
-  const ti=+b.dataset.t,ci=+b.dataset.c,v=+b.dataset.v;
-  (st.scores[ti]||(st.scores[ti]={}))[ci]=v;
-  const row=$('r'+ti+ci);row.classList.remove('missing');
-  row.querySelectorAll('.b').forEach(x=>{const xv=+x.dataset.v;x.classList.toggle('on',xv<=v);x.setAttribute('aria-pressed',xv===v)});
-});
-$('name').addEventListener('input',e=>{st.name=e.target.value});
-$('team').addEventListener('change',e=>{st.team=e.target.value;renderCards()});
-
-const slug=s=>s.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,40);
-function setMsg(t,cls){const m=$('msg');m.textContent=t;m.className='msg '+(cls||'')}
-
-$('form').addEventListener('submit',async e=>{
-  e.preventDefault();
-  const name=st.name.trim();
-  if(!name){setMsg('Pop your name in first.','err');$('name').focus();return}
-  let missing=null;
-  TEAMS.forEach((t,ti)=>{if(st.team===String(ti))return;CATS.forEach((c,ci)=>{if(!st.scores[ti]?.[ci]){$('r'+ti+ci).classList.add('missing');missing=missing||$('r'+ti+ci)}})});
-  if(missing){setMsg('A few cocktails still need scores (marked in red).','err');missing.scrollIntoView({behavior:'smooth',block:'center'});return}
-  const scores=TEAMS.map((t,ti)=>st.team===String(ti)?null:CATS.map((c,ci)=>st.scores[ti][ci]));
-  const doc={name,team:st.team===''?-1:+st.team,scores,at:Date.now()};
-  const id=slug(name)||('voter-'+Date.now());
-  $('submit').disabled=true;setMsg('Saving…');
+$('cards').addEventListener('click',async e=>{
+  const b=e.target.closest('.b');
+  if(b){
+    const ti=+b.dataset.t,ci=+b.dataset.c,v=+b.dataset.v;
+    const d=draft[ti]||(draft[ti]=[0,0,0]);d[ci]=v;
+    const row=$('r'+ti+ci);row.classList.remove('missing');
+    row.querySelectorAll('.b').forEach(x=>{const xv=+x.dataset.v;x.classList.toggle('on',xv<=v);x.setAttribute('aria-pressed',xv===v)});
+    cardState(ti);return;
+  }
+  const sv=e.target.closest('.sv');if(!sv)return;
+  const ti=+sv.dataset.save,name=me.name.trim();
+  if(!name){cardState(ti,'Pop your name in at the top first.','err');$('name').focus();return}
+  const d=draft[ti]||[0,0,0];
+  const miss=[0,1,2].filter(ci=>!d[ci]);
+  if(miss.length){miss.forEach(ci=>$('r'+ti+ci).classList.add('missing'));cardState(ti,'Pick baubles for every category.','err');return}
+  const entry={name,team:me.team===''?-1:+me.team,t:ti,s:d.slice(),at:Date.now()};
+  sv.disabled=true;cardState(ti,'Saving…');
   try{
     if(mode==='shared'){
-      await fetch(CONFIG.formAction,{method:'POST',mode:'no-cors',body:new URLSearchParams({[CONFIG.entry]:JSON.stringify(doc)})});
-      mine.push(doc);merge();
-    }else{votes=votes.filter(v=>slug(v.name)!==id).concat(doc);saveLocal();renderResults()}
-    setMsg(`Cheers, ${name}! Your votes are in. Pass it on or check the Results tab.`,'ok');
-    st={name:'',team:'',scores:{}};syncForm();
-    window.scrollTo({top:0,behavior:'smooth'});
-  }catch(err){
-    setMsg("Your vote couldn't be sent. Check your internet connection and try again.",'err');
-  }finally{$('submit').disabled=false}
+      await fetch(CONFIG.formAction,{method:'POST',mode:'no-cors',body:new URLSearchParams({[CONFIG.entry]:JSON.stringify(entry)})});
+      mine.push(entry);merge();
+    }else{local.push(entry);saveLocal();merge()}
+    me.saved[ti]=d.slice();saveMe();
+    cardState(ti,`Saved! Cheers, ${name}.`,'ok');progress();
+  }catch(err){cardState(ti,"Couldn't send. Check your internet and tap Save again.",'err')}
+  finally{sv.disabled=false}
 });
+$('name').addEventListener('input',e=>{me.name=e.target.value;saveMe()});
+$('team').addEventListener('change',e=>{me.team=e.target.value;saveMe();renderCards()});
+$('fresh').addEventListener('click',()=>{me={name:'',team:'',saved:{}};saveMe();syncForm();window.scrollTo({top:0,behavior:'smooth'});$('name').focus()});
 
-/* local fallback (used only if the Google Form isn't set up) */
-function saveLocal(){try{localStorage.setItem('xmasVotes',JSON.stringify(votes))}catch(e){}}
-function loadLocal(){try{votes=JSON.parse(localStorage.getItem('xmasVotes')||'[]')||[]}catch(e){votes=[]}}
+/* votes: one entry per person per cocktail; the latest one counts */
+let sheetVotes=[],local=[];const mine=[];
+function ok(e){return e&&typeof e.name==='string'&&slug(e.name)&&Number.isInteger(e.t)&&e.t>=0&&e.t<TEAMS.length&&Array.isArray(e.s)&&e.s.length===3&&e.s.every(x=>x>=1&&x<=5)}
+function expand(v){
+  if(!v||typeof v!=='object')return[];
+  if(Array.isArray(v.scores))return v.scores.map((s,t)=>({name:v.name,team:v.team,t,s,at:v.at})).filter(ok);
+  return ok(v)?[v]:[];
+}
+function merge(){
+  const by={};
+  sheetVotes.concat(local,mine).forEach(e=>{const k=slug(e.name)+'|'+e.t;if(!by[k]||(+e.at||0)>=(+by[k].at||0))by[k]=e});
+  votes=Object.values(by);renderResults();
+}
+function saveLocal(){try{localStorage.setItem('xmasVotes2',JSON.stringify(local))}catch(e){}}
 function goLocal(){
-  mode='local';loadLocal();
+  mode='local';
+  try{local=(JSON.parse(localStorage.getItem('xmasVotes2')||'[]')||[]).flatMap(expand)}catch(e){local=[]}
   const b=$('banner');b.style.display='block';
   b.textContent="Votes are being kept on this device only right now, so pass this phone around the party to collect everyone's scores.";
-  renderResults();
+  merge();
 }
-
-/* shared votes via Google Form + published sheet */
-let sheetVotes=[];const mine=[];
 function parseCSV(t){
   const rows=[];let row=[],f='',q=false;
   for(let i=0;i<t.length;i++){const c=t[i];
@@ -211,42 +235,36 @@ function parseCSV(t){
   if(f||row.length){row.push(f);rows.push(row)}
   return rows;
 }
-function valid(v){return v&&typeof v.name==='string'&&v.name.trim()&&Array.isArray(v.scores)&&v.scores.length===TEAMS.length}
-function merge(){
-  const by={};
-  sheetVotes.concat(mine).forEach(v=>{const k=slug(v.name);if(!k)return;if(!by[k]||(+v.at||0)>=(+by[k].at||0))by[k]=v});
-  votes=Object.values(by);renderResults();
-}
 async function pull(){
   try{
     const r=await fetch(CONFIG.csv+(CONFIG.csv.includes('?')?'&':'?')+'t='+Date.now(),{cache:'no-store'});
     if(!r.ok)throw 0;
     const rows=parseCSV(await r.text());
     let col=rows[0]?rows[0].findIndex(h=>h.trim().toLowerCase()==='vote'):-1;if(col<0)col=1;
-    sheetVotes=rows.slice(1).map(x=>{try{return JSON.parse(x[col])}catch(e){return null}}).filter(valid);
+    sheetVotes=rows.slice(1).flatMap(x=>{try{return expand(JSON.parse(x[col]))}catch(e){return[]}});
     merge();
   }catch(e){if(!votes.length)$('count').textContent="Couldn't load votes yet";}
 }
-if(CONFIG.formAction&&CONFIG.entry&&CONFIG.csv){mode='shared';pull();setInterval(pull,20000)}else goLocal();
 
 /* results */
 function renderResults(){
-  const n=votes.length;
-  $('count').textContent=n===1?'1 vote in':`${n} votes in`;
+  const people=[...new Set(votes.map(v=>v.name.trim()))];
+  const n=people.length;
+  $('count').textContent=n===1?'1 person voting':`${n} people voting`;
   const board=$('board');
-  if(!n){board.innerHTML='<p class="empty">No votes yet. Be the first!</p>';return}
+  if(!votes.length){board.innerHTML='<p class="empty">No scores yet. Be the first!</p>';return}
   if(!revealed){board.innerHTML=`<div class="curtain"><p>The scores are hidden to keep the suspense going.</p><button class="reveal" id="reveal" type="button">Reveal the winners</button></div>`;return}
   const agg=TEAMS.map((t,ti)=>{
-    const sums=[0,0,0],cnt=[0,0,0];
-    votes.forEach(v=>{const s=v.scores?.[ti];if(Array.isArray(s))s.forEach((x,ci)=>{const k=+x;if(k>=1&&k<=5){sums[ci]+=k;cnt[ci]++}})});
-    const avg=sums.map((s,i)=>cnt[i]?s/cnt[i]:0);
-    return{t,ti,avg,total:avg.reduce((a,b)=>a+b,0),votes:Math.max(...cnt)};
+    const mine=votes.filter(v=>v.t===ti),sums=[0,0,0];
+    mine.forEach(v=>v.s.forEach((x,ci)=>sums[ci]+=+x));
+    const avg=sums.map(x=>mine.length?x/mine.length:0);
+    return{t,ti,avg,total:avg.reduce((a,b)=>a+b,0),votes:mine.length};
   });
   const ranked=[...agg].sort((a,b)=>b.total-a.total);
   const f=x=>x.toFixed(1);
-  let h='<ol class="lb">'+ranked.map((r,i)=>`<li><span class="rank">${i+1}</span><span class="tname">${esc(r.t)}</span><span class="tot">${f(r.total)}<small style="font-size:13px;color:var(--muted)"> / 15</small></span><span class="bar"><i style="width:${(r.total/15*100).toFixed(1)}%"></i></span><span class="sub">${CATS.map((c,ci)=>`${c} ${f(r.avg[ci])}`).join(' · ')} · ${r.votes} ${r.votes===1?'vote':'votes'}</span></li>`).join('')+'</ol>';
-  h+='<div class="cats">'+CATS.map((c,ci)=>{const best=[...agg].sort((a,b)=>b.avg[ci]-a.avg[ci])[0];return`<div class="cat"><small>Best ${c.toLowerCase()}</small><b>${esc(best.t)}</b>${f(best.avg[ci])} average</div>`}).join('')+'</div>';
-  h+=`<p class="voters">Voted so far: ${votes.map(v=>esc(v.name)).join(', ')}</p>`;
+  let h='<ol class="lb">'+ranked.map((r,i)=>`<li><span class="rank">${i+1}</span><span class="tname">${esc(r.t)}</span><span class="tot">${f(r.total)}<small style="font-size:13px;color:var(--muted)"> / 15</small></span><span class="bar"><i style="width:${(r.total/15*100).toFixed(1)}%"></i></span><span class="sub">${r.votes?CATS.map((c,ci)=>`${c} ${f(r.avg[ci])}`).join(' · ')+` · ${r.votes} ${r.votes===1?'score':'scores'}`:'Not scored yet'}</span></li>`).join('')+'</ol>';
+  h+='<div class="cats">'+CATS.map((c,ci)=>{const best=[...agg].filter(a=>a.votes).sort((a,b)=>b.avg[ci]-a.avg[ci])[0];return best?`<div class="cat"><small>Best ${c.toLowerCase()}</small><b>${esc(best.t)}</b>${f(best.avg[ci])} average</div>`:''}).join('')+'</div>';
+  h+=`<p class="voters">Voting so far: ${people.map(esc).join(', ')}</p>`;
   board.innerHTML=h;
 }
 $('results').addEventListener('click',e=>{if(e.target.id==='reveal'){revealed=true;renderResults()}});
@@ -290,7 +308,8 @@ function snow(){
 }
 snow();
 
-syncForm();route();renderResults();
+loadMe();syncForm();route();
+if(CONFIG.formAction&&CONFIG.entry&&CONFIG.csv){mode='shared';pull();setInterval(pull,20000)}else goLocal();
 }
 </script>
 </body>

@@ -42,7 +42,7 @@ header p{margin:10px auto 0;max-width:52ch;color:#dfeee6;font-size:17px}
 <header>
   <h1>Christmas Cocktail Showdown</h1>
   <p>Rate every team's cocktail on presentation, taste and creativity. Votes add up live on the leaderboard.</p>
-  <button class="music" id="music" type="button" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M9 3v10.6A3.5 3.5 0 1 0 11 17V8h7V3z"/></svg><span id="musicLabel">Play Jingle Bells</span></button>
+  <button class="music" id="music" type="button" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M9 3v10.6A3.5 3.5 0 1 0 11 17V8h7V3z"/></svg><span id="musicLabel">Play music</span></button>
 </header>
 <nav class="tabs"><a href="#vote" id="tabVote">Vote</a><a href="#results" id="tabResults">Results</a></nav>
 
@@ -278,10 +278,10 @@ function route(){
 }
 addEventListener('hashchange',route);
 
-/* music: Jingle Bells (public domain, 1857), played from an audio file so phones allow it */
-const au=new Audio('jingle.mp3');au.loop=true;au.preload='auto';au.volume=.6;
+/* music: We Wish You a Merry Christmas (traditional), silly kazoo arrangement made for this page */
+const au=new Audio('merry-christmas.mp3');au.loop=true;au.preload='auto';au.volume=.6;
 let playing=false,userStopped=false;
-function showState(){$('music').setAttribute('aria-pressed',String(playing));$('musicLabel').textContent=playing?'Pause music':'Play Jingle Bells'}
+function showState(){$('music').setAttribute('aria-pressed',String(playing));$('musicLabel').textContent=playing?'Pause music':'Play music'}
 function play(){
   const p=au.play();playing=true;showState();
   if(p&&p.catch)p.catch(()=>{playing=false;$('musicLabel').textContent='Tap again to play';$('music').setAttribute('aria-pressed','false')});

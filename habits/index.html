@@ -6,10 +6,10 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Fitness">
+<meta name="apple-mobile-web-app-title" content="Fitness Level">
 <meta name="theme-color" content="#0b0c14">
 <link rel="apple-touch-icon" href="apple-touch-icon.png?v=2">
-<title>Fitness Tracker</title>
+<title>Fitness Level</title>
 <style>
   :root {
     --bg: #1b1d2a;
@@ -953,29 +953,50 @@
     .player .psub { font-size: 11.5px; }
     .player .psub span { display: block; } .player .psub .sep { display: none; }
   }
+
+  /* Opening screen: your photo inside three rings (Health, Gym, Running progress), then your levels */
+  .splash .sp-hero { position: relative; width: 176px; height: 176px; }
+  .splash .sp-hero svg { width: 100%; height: 100%; }
+  .splash .rg, .splash .trk { stroke-width: 8; }
+  .splash .sp-av { position: absolute; inset: 37px; border-radius: 50%; overflow: hidden; background: var(--card2);
+    display: grid; place-items: center; font-family: var(--round); font-weight: 900; font-size: 36px; color: var(--text);
+    animation: splashPop .6s .15s cubic-bezier(.2,.9,.3,1.3) both; }
+  .splash .sp-av img { width: 100%; height: 100%; object-fit: cover; }
+  .splash .sp-levels { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+  .splash .sp-levels span { --tier: #fff; display: inline-flex; align-items: center; gap: 4px; padding: 6px 11px; border-radius: 99px;
+    font-family: var(--round); font-weight: 800; font-size: 14px; color: var(--muted);
+    background: color-mix(in srgb, var(--tier) 14%, var(--card)); border: 1px solid color-mix(in srgb, var(--tier) 50%, transparent);
+    animation: splashUp .5s ease-out both; }
+  .splash .sp-levels span b { color: var(--tier); font-size: 16px; }
+  .splash .sp-levels span:nth-child(1) { animation-delay: .6s; } .splash .sp-levels span:nth-child(2) { animation-delay: .72s; }
+  .splash .sp-levels span:nth-child(3) { animation-delay: .84s; }
+  @keyframes splashPop { from { opacity: 0; transform: scale(.7); } to { opacity: 1; transform: none; } }
 </style>
 </head>
 <body>
 <!-- Opening screen: shown each time the app starts -->
 <div class="splash" id="splash" aria-hidden="true">
-  <svg viewBox="0 0 132 132">
-    <defs>
-      <linearGradient id="spMove" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff2e7e"/><stop offset="1" stop-color="#ff8a3d"/></linearGradient>
-      <linearGradient id="spGo" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#b5ff3b"/><stop offset="1" stop-color="#3ef08a"/></linearGradient>
-      <linearGradient id="spSky" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#67e8f9"/><stop offset="1" stop-color="#38bdf8"/></linearGradient>
-    </defs>
-    <circle class="trk" cx="66" cy="66" r="58"/><circle class="trk" cx="66" cy="66" r="44"/><circle class="trk" cx="66" cy="66" r="30"/>
-    <circle class="rg" pathLength="1" cx="66" cy="66" r="58" stroke="url(#spMove)" style="--to:.18"/>
-    <circle class="rg rg2" pathLength="1" cx="66" cy="66" r="44" stroke="url(#spGo)" style="--to:.3"/>
-    <circle class="rg rg3" pathLength="1" cx="66" cy="66" r="30" stroke="url(#spSky)" style="--to:.1"/>
-  </svg>
-  <h1>Fitness Tracker</h1>
-  <p>Run. Lift. Level up.</p>
+  <div class="sp-hero">
+    <svg viewBox="0 0 180 180">
+      <defs>
+        <linearGradient id="spMove" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff2e7e"/><stop offset="1" stop-color="#ff8a3d"/></linearGradient>
+        <linearGradient id="spGo" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#b5ff3b"/><stop offset="1" stop-color="#3ef08a"/></linearGradient>
+        <linearGradient id="spSky" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#67e8f9"/><stop offset="1" stop-color="#38bdf8"/></linearGradient>
+      </defs>
+      <circle class="trk" cx="90" cy="90" r="84"/><circle class="trk" cx="90" cy="90" r="73"/><circle class="trk" cx="90" cy="90" r="62"/>
+      <circle class="rg" id="spR1" pathLength="1" cx="90" cy="90" r="84" stroke="url(#spMove)" style="--to:.2"/>
+      <circle class="rg rg2" id="spR2" pathLength="1" cx="90" cy="90" r="73" stroke="url(#spGo)" style="--to:.35"/>
+      <circle class="rg rg3" id="spR3" pathLength="1" cx="90" cy="90" r="62" stroke="url(#spSky)" style="--to:.5"/>
+    </svg>
+    <div class="sp-av" id="spAv"></div>
+  </div>
+  <h1>Fitness Level</h1>
+  <div class="sp-levels" id="spLevels"></div>
 </div>
 <div id="scroller">
 
 <header>
-  <h1 id="pageTitle">Fitness Tracker</h1>
+  <h1 id="pageTitle">Fitness Level</h1>
   <button class="pill" id="statusPill"><span class="dot" id="statusDot"></span><span id="statusText">On phone</span></button>
   <button class="icon-btn" id="settingsBtn" aria-label="Settings"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
 </header>
@@ -1208,7 +1229,7 @@ function pageScrollTo(y, smooth) {
   if (sc) sc.scrollTo({ top: y, behavior: smooth ? 'smooth' : 'auto' });
 }
 // Bump this with every update so you can check which version your phone has loaded (⚙︎ menu)
-const APP_VERSION = '22 Dec 2026, 7:45 am';
+const APP_VERSION = '22 Dec 2026, 8:00 am';
 /* ---------- Storage ---------- */
 const KEY_DATA = 'habit-tracker:entries';
 const KEY_DIRTY = 'habit-tracker:dirty';
@@ -3264,6 +3285,14 @@ $('appVersion').textContent = `Updated ${APP_VERSION}`;
 (() => {
   const sp = $('splash');
   if (!sp) return;
+  // Your photo, and each ring filled to that level's progress
+  try {
+    const L = computeLevels(), keys = ['health', 'gym', 'run'];
+    $('spAv').innerHTML = profile.avatar ? `<img src="${profile.avatar}" alt="">` : escapeHTML((profile.name || 'D').trim().charAt(0).toUpperCase());
+    keys.forEach((k, i) => { const el = $('spR' + (i + 1)); if (el && L[k]) el.style.setProperty('--to', (1 - Math.max(.04, Math.min(1, L[k].progress))).toFixed(3)); });
+    $('spLevels').innerHTML = keys.filter(k => L[k]).map(k =>
+      `<span style="--tier:${levelColour(L[k].level)}">${LEVEL_RULES[k].icon} Lv <b>${L[k].level}</b></span>`).join('');
+  } catch (err) { /* opening screen still shows */ }
   const hide = () => { if (sp.classList.contains('out')) return; sp.classList.add('out'); setTimeout(() => sp.remove(), 600); };
   sp.addEventListener('click', hide);
   setTimeout(hide, reduceMotion() ? 900 : 2200);

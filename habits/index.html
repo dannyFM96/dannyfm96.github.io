@@ -933,6 +933,26 @@
   .health-btn .spin { width: 16px; height: 16px; border-radius: 50%; border: 2.5px solid rgba(4,32,43,.25); border-top-color: #04202b; animation: spin .7s linear infinite; }
   @keyframes spin { to { transform: rotate(360deg); } }
   .run-shortcut { display: block; margin: 0 auto 12px; border: 0; background: none; padding: 6px 10px; color: var(--muted); opacity: .75; font-size: 12.5px; font-weight: 600; }
+
+  /* Account level: Health shown as a progress ring round your photo, with a level chip on it */
+  .av-wrap { --tier: #3ef08a; --p: 0; position: relative; flex: none; width: 52px; height: 52px; border-radius: 50%; padding: 3px;
+    background: conic-gradient(var(--tier) calc(var(--p) * 1%), rgba(255,255,255,.12) 0);
+    box-shadow: 0 0 16px color-mix(in srgb, var(--tier) 40%, transparent); transition: --p .8s; }
+  .av-wrap .avatar { width: 100%; height: 100%; border: 2px solid var(--bg); font-size: 18px; }
+  .hl-chip { position: absolute; left: 50%; bottom: -8px; transform: translateX(-50%); display: flex; align-items: center; gap: 2px;
+    padding: 1px 7px 1px 5px; border-radius: 99px; border: 2px solid var(--bg); background: var(--tier); color: #10121b;
+    font-family: var(--round); font-size: 10px; line-height: 1.3; white-space: nowrap; }
+  .hl-chip b { font-size: 12px; font-weight: 900; }
+  .pmeta { display: flex; flex-direction: column; min-width: 0; padding-left: 4px; }
+  .psub { color: var(--muted); font-size: 12px; font-weight: 600; white-space: nowrap; }
+  .player > .p-row:first-child { margin-bottom: 8px; }
+  @media (min-width: 700px) {
+    .player .av-wrap { width: 64px; height: 64px; }
+    .player .av-wrap .avatar { width: 100%; height: 100%; font-size: 22px; }
+    .player .pmeta { padding-left: 0; margin-top: 6px; }
+    .player .psub { font-size: 11.5px; }
+    .player .psub span { display: block; } .player .psub .sep { display: none; }
+  }
 </style>
 </head>
 <body>
@@ -961,8 +981,11 @@
 </header>
 <aside class="player" id="player">
     <div class="p-row">
-      <button class="avatar" id="avatarBtn" aria-label="Change profile"><img id="avatarImg" alt="" hidden><span id="avatarInitial">D</span></button>
-      <span class="pname" id="playerName">danny</span>
+      <div class="av-wrap" id="avWrap">
+        <button class="avatar" id="avatarBtn" aria-label="Change profile"><img id="avatarImg" alt="" hidden><span id="avatarInitial">D</span></button>
+        <button class="hl-chip" id="hlChip" data-key="health" aria-label="Health level"></button>
+      </div>
+      <div class="pmeta"><span class="pname" id="playerName">danny</span><small class="psub" id="playerSub"></small></div>
     </div>
     <div class="p-row lv-row" id="lvRow"></div>
 </aside>
@@ -1185,7 +1208,7 @@ function pageScrollTo(y, smooth) {
   if (sc) sc.scrollTo({ top: y, behavior: smooth ? 'smooth' : 'auto' });
 }
 // Bump this with every update so you can check which version your phone has loaded (⚙︎ menu)
-const APP_VERSION = '18 Dec 2026, 7:10 am';
+const APP_VERSION = '22 Dec 2026, 7:35 am';
 /* ---------- Storage ---------- */
 const KEY_DATA = 'habit-tracker:entries';
 const KEY_DIRTY = 'habit-tracker:dirty';
@@ -1945,7 +1968,7 @@ $('lvlUp').addEventListener('click', () => { if (!$('luBadge').classList.contain
 
 // "+40 XP" floating up from the badge after you log something
 function showXPGain(key, delta, i) {
-  const badge = document.querySelector(`.lvl[data-key="${key}"]`);
+  const badge = document.querySelector(`.lvl[data-key="${key}"], .hl-chip[data-key="${key}"]`);
   const el = document.createElement('div');
   el.className = 'xp-float' + (delta < 0 ? ' neg' : '');
   el.textContent = `${delta > 0 ? '+' : '−'}${Math.round(Math.abs(delta))} XP ${LEVEL_RULES[key].icon}`;
@@ -2160,7 +2183,8 @@ async function drawRecap(r) {
   // Heading (left) and you (right)
   text(recapDate(r.ds), 30, 46, F(700, 15), '#9a9db0');
   text(anyUp ? 'Level up day!' : 'Daily recap', 30, 82, F(900, 32), '#f5f5f7');
-  const name = (profile.name || 'danny').trim(), ad = 48, ax = 610 - ad, ay = 26;
+  const name = (profile.name || 'danny').trim(), ad = 62, ax = 610 - ad, ay = 20;
+  const HT = r.tracks.health, hCol = levelColour(HT.to), hUp = HT.to > HT.from;
   x.save(); x.beginPath(); x.arc(ax + ad / 2, ay + ad / 2, ad / 2, 0, Math.PI * 2); x.closePath();
   const photo = profile.avatar ? await new Promise(res => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = profile.avatar; }) : null;
   if (photo) {
@@ -2172,8 +2196,17 @@ async function drawRecap(r) {
     text(name.charAt(0).toUpperCase() || 'D', ax + ad / 2, ay + ad / 2 + 8, F(900, 23), '#14161d', 'center');
   }
   x.restore();
-  x.lineWidth = 2.5; x.strokeStyle = glow; x.beginPath(); x.arc(ax + ad / 2, ay + ad / 2, ad / 2 + 1.5, 0, Math.PI * 2); x.stroke();
-  text(name, ax - 12, ay + ad / 2 + 6, F(800, 16), '#f5f5f7', 'right');
+  // Health ring (progress to the next level) and level chip, like an account level
+  const cx = ax + ad / 2, cy = ay + ad / 2, rad = ad / 2 + 5;
+  x.lineWidth = 4.5; x.lineCap = 'round';
+  x.strokeStyle = 'rgba(255,255,255,.12)'; x.beginPath(); x.arc(cx, cy, rad, 0, Math.PI * 2); x.stroke();
+  x.strokeStyle = hCol; x.beginPath(); x.arc(cx, cy, rad, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(.02, Math.min(1, HT.progress))); x.stroke();
+  const chipW = HT.to >= 10 ? 44 : 38, chipY = ay + ad - 2;
+  rr(cx - chipW / 2 - 2, chipY - 2, chipW + 4, 20, 10, '#1b1d2a');
+  rr(cx - chipW / 2, chipY, chipW, 16, 8, hCol);
+  text(`❤️ ${HT.to}`, cx, chipY + 12.5, F(900, 11), '#10121b', 'center');
+  text(name, ax - 16, ay + 28, F(900, 19), '#f5f5f7', 'right');
+  text(hUp ? `Level up! ${HT.from} → ${HT.to}` : `Level ${HT.to}${HT.gain ? `  ·  +${HT.gain} XP` : ''}`, ax - 16, ay + 48, F(800, 13), hUp ? hCol : '#9a9db0', 'right');
 
   // Left column: run tile (with map), pace and heart rate, gym tile
   const LX = 30, LW = 330;
@@ -2199,12 +2232,12 @@ async function drawRecap(r) {
   text('Gym', LX + 72, y + gymH / 2 - 4, F(800, 16), gd ? '#0d1b24' : '#6f7389');
   text(gd ? 'Done' : 'No gym', LX + 72, y + gymH / 2 + 24, F(900, 26), gd ? '#0d1b24' : '#6f7389');
 
-  // Right column: levels
+  // Right column: Gym and Running levels, then this week so far
   const RX = 380, RW = 230;
   text('Levels', RX, 124, F(800, 15), '#9a9db0');
-  const rowH = (h - 30 - 136 - 2 * 10) / 3;
+  const rowH = 76;
   let ly = 136;
-  for (const k of keys) {
+  for (const k of keys.filter(k => k !== 'health')) {
     const R = LEVEL_RULES[k], t = r.tracks[k], up = t.to > t.from, col = levelColour(t.to);
     rr(RX, ly, RW, rowH, 20, '#262938');
     if (up) { x.lineWidth = 2; x.strokeStyle = col; x.beginPath(); x.roundRect(RX + 1, ly + 1, RW - 2, rowH - 2, 19); x.stroke(); }
@@ -2221,6 +2254,24 @@ async function drawRecap(r) {
     text(`${gn >= 0 ? '+' : '−'}${Math.abs(gn)} XP`, RX + RW - 12, ly + rowH / 2 + 7, F(900, 18), gn > 0 ? '#ffd43b' : gn < 0 ? '#ff6b6b' : '#6f7389', 'right');
     ly += rowH + 10;
   }
+  // This week (Monday to the recap day)
+  const mon = mondayOf(parseYmd(r.ds));
+  let wkSessions = 0, wkKm = 0, wkRuns = 0, wkGym = 0;
+  for (let i = 0; i < 7; i++) {
+    const ds = ymd(addDays(mon, i)); if (ds > r.ds) break;
+    const ee = ds === r.ds ? r.e : getEntry(ds);
+    if (ee.run) { wkRuns++; wkSessions++; wkKm += Number(ee.km) || 0; }
+    if (ee.gym) { wkGym++; wkSessions++; }
+  }
+  const wy = ly, wh = h - 30 - wy;
+  rr(RX, wy, RW, wh, 20, '#262938');
+  text('This week', RX + 14, wy + 24, F(800, 14), '#9a9db0');
+  text(`${wkSessions}`, RX + 14, wy + 56, F(900, 28), '#f5f5f7');
+  text(`/ 5 sessions`, RX + 14 + x.measureText(`${wkSessions}`).width + 6, wy + 56, F(700, 14), '#9a9db0');
+  const goal = Math.min(1, wkSessions / 5), bw = RW - 28;
+  rr(RX + 14, wy + 66, bw, 7, 3.5, '#3a3e55');
+  if (goal > 0) { const gg = x.createLinearGradient(RX + 14, 0, RX + 14 + bw, 0); gg.addColorStop(0, '#b5ff3b'); gg.addColorStop(1, '#3ef08a'); rr(RX + 14, wy + 66, Math.max(7, bw * goal), 7, 3.5, gg); }
+  text(`👟 ${fmt(Math.round(wkKm * 10) / 10)} km   🏋️ ${wkGym} gym`, RX + 14, wy + 94, F(800, 14), '#f5f5f7');
   return c;
 }
 // Made as soon as the confirmation opens, so tapping Share opens the share sheet straight away
@@ -2259,7 +2310,14 @@ function toast(msg) {
 let xpSnap = null, userEdited = false, announceTimer;
 function renderPlayer(announce = true) {
   const L = computeLevels();
-  $('lvRow').innerHTML = Object.keys(LEVEL_RULES).map(key => {
+  // Health is your account level: a ring round your photo and a chip on it
+  const H = L.health, hCol = levelColour(H.level);
+  $('avWrap').style.setProperty('--tier', hCol);
+  $('avWrap').style.setProperty('--p', (Math.min(1, H.progress) * 100).toFixed(1));
+  $('hlChip').innerHTML = `${LEVEL_RULES.health.icon}<b>${H.level}</b>`;
+  $('hlChip').setAttribute('aria-label', `Health level ${H.level}`);
+  $('playerSub').innerHTML = `<span>Level ${H.level}</span>` + (H.need ? `<span class="sep"> · </span><span>${Math.round(H.need - H.into)} XP to ${H.level + 1}</span>` : '');
+  $('lvRow').innerHTML = Object.keys(LEVEL_RULES).filter(key => key !== 'health').map(key => {
     const R = LEVEL_RULES[key], lv = L[key].level;
     const fill = Math.min(1, L[key].progress) * 100;   // XP towards the next level
     return `<button class="lvl${R.main ? ' lvl-main' : ''}" data-key="${key}" aria-label="${R.name} level ${lv}" style="--tier:${levelColour(lv)}">
@@ -2377,6 +2435,7 @@ function showLevel(key) {
 }
 function closeLevels() { closeOverlay('levelOverlay'); $('levelSheet').classList.remove('go'); }
 $('lvRow').addEventListener('click', e => { const b = e.target.closest('.lvl'); if (b) showLevel(b.dataset.key); });
+$('hlChip').addEventListener('click', e => { e.stopPropagation(); showLevel('health'); });
 $('levelOverlay').addEventListener('click', e => { if (e.target.id === 'levelOverlay') closeLevels(); });
 
 /* ---------- Profile (name + photo, saved on this phone only) ---------- */

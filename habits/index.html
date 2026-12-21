@@ -1208,7 +1208,7 @@ function pageScrollTo(y, smooth) {
   if (sc) sc.scrollTo({ top: y, behavior: smooth ? 'smooth' : 'auto' });
 }
 // Bump this with every update so you can check which version your phone has loaded (⚙︎ menu)
-const APP_VERSION = '22 Dec 2026, 7:35 am';
+const APP_VERSION = '22 Dec 2026, 7:45 am';
 /* ---------- Storage ---------- */
 const KEY_DATA = 'habit-tracker:entries';
 const KEY_DIRTY = 'habit-tracker:dirty';
@@ -1697,7 +1697,7 @@ const LEVEL_RULES = {
     status: w => w.sessions >= 4 ? 'On track for the +40 weekly bonus ✅'
       : `${4 - w.sessions} more ${4 - w.sessions === 1 ? 'session' : 'sessions'} for the +40 bonus${w.sessions <= 2 ? ` (reaching 3 avoids −60)` : ''}.`,
     earn: ['+25 XP per exercise session (each run and gym visit)', '+12.5 XP per session after 5 in a week'],
-    weekly: ['+40 for 4+ sessions', '−60 for 0–2 sessions'],
+    weekly: ['+40 for 4+ sessions', '−60 for 0–2 sessions two weeks in a row'],
   },
   gym: {
     icon: '🏋️', name: 'Gym',
@@ -1706,7 +1706,7 @@ const LEVEL_RULES = {
     status: w => w.gym >= 3 ? 'On track for the +40 weekly bonus ✅'
       : `${3 - w.gym} more ${3 - w.gym === 1 ? 'session' : 'sessions'} for the +40 bonus${w.gym <= 1 ? ` (reaching 2 avoids −40)` : ''}.`,
     earn: ['+40 XP per gym session', '+20 XP per session after 3 in a week'],
-    weekly: ['+40 for 3+ sessions', '−40 for 0–1 sessions'],
+    weekly: ['+40 for 3+ sessions', '−40 for 0–1 sessions two weeks in a row'],
   },
   run: {
     icon: '👟', name: 'Running',
@@ -1715,7 +1715,7 @@ const LEVEL_RULES = {
     status: w => w.km >= 8 ? 'On track for the +40 weekly bonus ✅'
       : `${Math.round((8 - w.km) * 100) / 100} km more for the +40 bonus${w.km < 6 ? ` (reaching 6 km avoids −40)` : ''}.`,
     earn: ['+10 XP per km run', '+5 XP per km after 12 km in a week'],
-    weekly: ['+40 for 8+ km in the week', '−40 for under 6 km'],
+    weekly: ['+40 for 8+ km in the week', '−40 for under 6 km two weeks in a row'],
   },
 };
 const MAX_LEVEL = 100;
@@ -1773,7 +1773,7 @@ function computeLevels() {
   for (const key of Object.keys(LEVEL_RULES)) {
     const R = LEVEL_RULES[key];
     // peak = highest level you reached and later fell back from (so it isn't "new" if you regain it)
-    let xp = 0, peak = 1, topSoFar = 1; const history = [];
+    let xp = 0, peak = 1, topSoFar = 1, prevMissed = false; const history = [];
     let thisWeek = { earned: 0, counts: false, stats: weekStats(mondayOf(new Date()), null, t) };
     if (first) {
       const firstMon = mondayOf(parseYmd(first));
@@ -1786,7 +1786,15 @@ function computeLevels() {
         const earned = R.weekXP(stats);
         xp += earned;
         let weekly = null;
-        if (complete && mon >= firstFull) { weekly = R.week(stats); if (weekly) xp += weekly.xp; }
+        if (complete && mon >= firstFull) {
+          weekly = R.week(stats);
+          // A penalty only lands on the second missed week in a row; a single week off is free
+          if (weekly && weekly.xp < 0) {
+            if (!prevMissed) weekly = { xp: 0, why: weekly.why + ' — first miss, no penalty', grace: true };
+            prevMissed = true;
+          } else prevMissed = false;
+          if (weekly) xp += weekly.xp;
+        }
         xp = Math.max(0, xp);
         if (complete) {
           history.push({ monday: new Date(mon), earned, weekly, change: levelFromXP(xp) - before });

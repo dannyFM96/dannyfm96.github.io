@@ -958,10 +958,18 @@
   .splash .sp-hero { position: relative; width: 176px; height: 176px; }
   .splash .sp-hero svg { width: 100%; height: 100%; }
   .splash .rg, .splash .trk { stroke-width: 8; }
-  .splash .sp-av { position: absolute; inset: 37px; border-radius: 50%; overflow: hidden; background: var(--card2);
+  .splash .sp-av { position: absolute; inset: 18px; border-radius: 50%; overflow: hidden; background: var(--card2);
     display: grid; place-items: center; font-family: var(--round); font-weight: 900; font-size: 36px; color: var(--text);
     animation: splashPop .6s .15s cubic-bezier(.2,.9,.3,1.3) both; }
   .splash .sp-av img { width: 100%; height: 100%; object-fit: cover; }
+  /* Health = account level: one ring round the photo + a badge pinned to its bottom edge */
+  .splash .sp-hl { --tier: #ff2e7e; position: absolute; left: 0; right: 0; margin: 0 auto; width: max-content; bottom: -6px;
+    display: inline-flex; align-items: center; gap: 4px; padding: 4px 12px; border-radius: 99px; white-space: nowrap;
+    font-family: var(--round); font-weight: 900; font-size: 16px; color: #fff;
+    background: linear-gradient(135deg, #ff2e7e, #ff8a3d); border: 3px solid var(--bg);
+    box-shadow: 0 4px 18px rgba(255,46,126,.45); animation: splashPop .5s .5s cubic-bezier(.2,.9,.3,1.3) both; }
+  .splash .sp-hl:empty { display: none; }
+  .splash h1 { margin-top: 6px; }
   .splash .sp-levels { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
   .splash .sp-levels span { --tier: #fff; display: inline-flex; align-items: center; gap: 4px; padding: 6px 11px; border-radius: 99px;
     font-family: var(--round); font-weight: 800; font-size: 14px; color: var(--muted);
@@ -983,12 +991,11 @@
         <linearGradient id="spGo" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#b5ff3b"/><stop offset="1" stop-color="#3ef08a"/></linearGradient>
         <linearGradient id="spSky" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#67e8f9"/><stop offset="1" stop-color="#38bdf8"/></linearGradient>
       </defs>
-      <circle class="trk" cx="90" cy="90" r="84"/><circle class="trk" cx="90" cy="90" r="73"/><circle class="trk" cx="90" cy="90" r="62"/>
+      <circle class="trk" cx="90" cy="90" r="84"/>
       <circle class="rg" id="spR1" pathLength="1" cx="90" cy="90" r="84" stroke="url(#spMove)" style="--to:.2"/>
-      <circle class="rg rg2" id="spR2" pathLength="1" cx="90" cy="90" r="73" stroke="url(#spGo)" style="--to:.35"/>
-      <circle class="rg rg3" id="spR3" pathLength="1" cx="90" cy="90" r="62" stroke="url(#spSky)" style="--to:.5"/>
     </svg>
     <div class="sp-av" id="spAv"></div>
+    <div class="sp-hl" id="spHl"></div>
   </div>
   <h1>Fitness Level</h1>
   <div class="sp-levels" id="spLevels"></div>
@@ -1229,7 +1236,7 @@ function pageScrollTo(y, smooth) {
   if (sc) sc.scrollTo({ top: y, behavior: smooth ? 'smooth' : 'auto' });
 }
 // Bump this with every update so you can check which version your phone has loaded (⚙︎ menu)
-const APP_VERSION = '22 Dec 2026, 8:00 am';
+const APP_VERSION = '22 Dec 2026, 8:10 am';
 /* ---------- Storage ---------- */
 const KEY_DATA = 'habit-tracker:entries';
 const KEY_DIRTY = 'habit-tracker:dirty';
@@ -3289,8 +3296,11 @@ $('appVersion').textContent = `Updated ${APP_VERSION}`;
   try {
     const L = computeLevels(), keys = ['health', 'gym', 'run'];
     $('spAv').innerHTML = profile.avatar ? `<img src="${profile.avatar}" alt="">` : escapeHTML((profile.name || 'D').trim().charAt(0).toUpperCase());
-    keys.forEach((k, i) => { const el = $('spR' + (i + 1)); if (el && L[k]) el.style.setProperty('--to', (1 - Math.max(.04, Math.min(1, L[k].progress))).toFixed(3)); });
-    $('spLevels').innerHTML = keys.filter(k => L[k]).map(k =>
+    if (L.health) {
+      $('spR1').style.setProperty('--to', (1 - Math.max(.04, Math.min(1, L.health.progress))).toFixed(3));
+      $('spHl').textContent = '❤️ ' + L.health.level;
+    }
+    $('spLevels').innerHTML = ['gym', 'run'].filter(k => L[k]).map(k =>
       `<span style="--tier:${levelColour(L[k].level)}">${LEVEL_RULES[k].icon} Lv <b>${L[k].level}</b></span>`).join('');
   } catch (err) { /* opening screen still shows */ }
   const hide = () => { if (sp.classList.contains('out')) return; sp.classList.add('out'); setTimeout(() => sp.remove(), 600); };

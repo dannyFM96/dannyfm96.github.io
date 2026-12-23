@@ -1236,7 +1236,7 @@ function pageScrollTo(y, smooth) {
   if (sc) sc.scrollTo({ top: y, behavior: smooth ? 'smooth' : 'auto' });
 }
 // Bump this with every update so you can check which version your phone has loaded (⚙︎ menu)
-const APP_VERSION = '23 Dec 2026, 7:15 pm';
+const APP_VERSION = '23 Dec 2026, 7:20 pm';
 /* ---------- Storage ---------- */
 const KEY_DATA = 'habit-tracker:entries';
 const KEY_DIRTY = 'habit-tracker:dirty';
@@ -2368,15 +2368,9 @@ async function drawRecap(r) {
     if (ee.run) { wkRuns++; wkSessions++; wkKm += Number(ee.km) || 0; }
     if (ee.gym) { wkGym++; wkSessions++; }
   }
-  // Drawn like the Home Screen widget: deep navy, pink glow top-left, teal glow bottom-right
+  // Plain card like the others (the glow is on the whole image now)
   const wy = ly, wh = h - 30 - wy, P = 12, IW = RW - P * 2;
-  x.save(); x.beginPath(); x.roundRect(RX, wy, RW, wh, 20); x.clip();
-  const bgG = x.createLinearGradient(RX, wy, RX + RW, wy + wh);
-  bgG.addColorStop(0, '#2a0f2a'); bgG.addColorStop(.38, '#0b0c14'); bgG.addColorStop(.62, '#0b0c14'); bgG.addColorStop(1, '#062430');
-  x.fillStyle = bgG; x.fillRect(RX, wy, RW, wh);
-  const glowAt = (gx, gy, rad, col) => { const gg = x.createRadialGradient(gx, gy, 0, gx, gy, rad); gg.addColorStop(0, col); gg.addColorStop(1, col.replace(/[\d.]+\)$/, '0)')); x.fillStyle = gg; x.fillRect(RX, wy, RW, wh); };
-  glowAt(RX, wy, 120, 'rgba(255,46,126,.30)'); glowAt(RX + RW, wy + wh, 120, 'rgba(34,211,238,.26)');
-  x.restore();
+  rr(RX, wy, RW, wh, 20, '#1a1d30');
   text('This week', RX + P, wy + 22, F(800, 13), '#f7f8ff');
   // Day strip
   const letters = ['M', 'T', 'W', 'T', 'F', 'S', 'S'], gap = 4.5, sq = (IW - gap * 6) / 7, sh = 22, sy = wy + 30;
@@ -2395,7 +2389,7 @@ async function drawRecap(r) {
   // Running and gym tiles
   const tw = (IW - 6) / 2, ty = wy + 89, th = wh - 89 - P;
   const tileW = (tx, emoji, val, lbl) => {
-    rr(tx, ty, tw, th, 9, '#1a1d30');
+    rr(tx, ty, tw, th, 9, '#252a42');
     text(emoji, tx + 8, ty + th / 2 + 5, F(400, 13), '#000');
     text(val, tx + 28, ty + th / 2 - 1, F(800, 13), '#f7f8ff');
     text(lbl, tx + 28, ty + th / 2 + 10, F(600, 8.5), '#9097b5');

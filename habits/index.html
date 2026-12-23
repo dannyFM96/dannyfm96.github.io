@@ -1236,7 +1236,7 @@ function pageScrollTo(y, smooth) {
   if (sc) sc.scrollTo({ top: y, behavior: smooth ? 'smooth' : 'auto' });
 }
 // Bump this with every update so you can check which version your phone has loaded (⚙︎ menu)
-const APP_VERSION = '23 Dec 2026, 6:30 pm';
+const APP_VERSION = '23 Dec 2026, 6:45 pm';
 /* ---------- Storage ---------- */
 const KEY_DATA = 'habit-tracker:entries';
 const KEY_DIRTY = 'habit-tracker:dirty';
@@ -2215,12 +2215,47 @@ async function drawRecap(r) {
   const g = x.createRadialGradient(160, 40, 0, 160, 40, 420);
   g.addColorStop(0, glow + '55'); g.addColorStop(1, glow + '00');
   x.fillStyle = g; x.fillRect(0, 0, 640, h);
+  // Level-up helpers: light rays behind a badge, and little sparkles
+  // Soft halo behind a badge or photo
+  const burst = (bx, by, rIn, rOut, col) => {
+    const rg = x.createRadialGradient(bx, by, rIn * .5, bx, by, rOut);
+    rg.addColorStop(0, col + 'aa'); rg.addColorStop(.55, col + '33'); rg.addColorStop(1, col + '00');
+    x.fillStyle = rg; x.beginPath(); x.arc(bx, by, rOut, 0, Math.PI * 2); x.fill();
+  };
+  const sparkle = (sx, sy, sz, col) => {
+    x.save(); x.translate(sx, sy); x.fillStyle = col; x.shadowColor = col; x.shadowBlur = sz * 1.5;
+    x.beginPath(); x.moveTo(0, -sz); x.quadraticCurveTo(0, 0, sz, 0); x.quadraticCurveTo(0, 0, 0, sz);
+    x.quadraticCurveTo(0, 0, -sz, 0); x.quadraticCurveTo(0, 0, 0, -sz); x.fill(); x.restore();
+  };
+  // Confetti on level-up days (same pattern every time for the same day)
+  if (anyUp) {
+    let seed = [...r.ds].reduce((a, ch) => a * 31 + ch.charCodeAt(0), 7) >>> 0;
+    const rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
+    const cols = [...new Set(keys.filter(k => r.tracks[k].to > r.tracks[k].from).map(k => levelColour(r.tracks[k].to))), '#ff2e7e', '#ffd43b', '#22d3ee'];
+    for (let i = 0; i < 220; i++) {
+      const cx0 = rnd() * 640, cy0 = rnd() * h, ww = 3 + rnd() * 5, hh = 2 + rnd() * 3;
+      // keep the heading, your name and the cards' text clear
+      if ((cy0 < 100 && (cx0 < 280 || cx0 > 400)) || (cy0 > 100 && cy0 < h - 25 && ((cx0 > 25 && cx0 < 365) || (cx0 > 375 && cx0 < 615)))) { rnd(); rnd(); rnd(); continue; }
+      x.save(); x.translate(cx0, cy0); x.rotate(rnd() * Math.PI); x.globalAlpha = .35 + rnd() * .5;
+      x.fillStyle = cols[Math.floor(rnd() * cols.length)];
+      if (rnd() < .3) { x.beginPath(); x.arc(0, 0, hh * .8, 0, Math.PI * 2); x.fill(); } else { x.beginPath(); x.roundRect(-ww / 2, -hh / 2, ww, hh, 1); x.fill(); }
+      x.restore();
+    }
+  }
 
   // Heading (left) and you (right)
   text(recapDate(r.ds), 30, 46, F(700, 15), '#9a9db0');
-  text(anyUp ? 'Level up day!' : 'Daily recap', 30, 82, F(900, 32), '#f5f5f7');
+  if (anyUp) {
+    x.font = F(900, 34); const tw = x.measureText('Level up!').width;
+    const tg = x.createLinearGradient(30, 0, 30 + tw, 0); tg.addColorStop(0, '#ffd43b'); tg.addColorStop(.5, '#ff8a3d'); tg.addColorStop(1, '#ff2e7e');
+    x.save(); x.shadowColor = 'rgba(255,138,61,.6)'; x.shadowBlur = 18; text('Level up!', 30, 83, F(900, 34), tg); x.restore();
+    const nUp = keys.filter(k => r.tracks[k].to > r.tracks[k].from).length;
+    if (nUp > 1) text(`×${nUp}`, 30 + tw + 8, 83, F(900, 22), '#ffd43b');
+    sparkle(30 + tw + (nUp > 1 ? 44 : 14), 52, 7, '#ffd43b'); sparkle(30 + tw + (nUp > 1 ? 58 : 28), 70, 4, '#fff');
+  } else text('Daily recap', 30, 82, F(900, 32), '#f5f5f7');
   const name = (profile.name || 'danny').trim(), ad = 62, ax = 610 - ad, ay = 20;
   const HT = r.tracks.health, hCol = levelColour(HT.to), hUp = HT.to > HT.from;
+  if (hUp) { burst(ax + ad / 2, ay + ad / 2, ad / 2, ad / 2 + 24, hCol); sparkle(ax - 4, ay + 6, 5, '#fff'); sparkle(ax + ad + 2, ay + ad - 4, 6, hCol); }
   x.save(); x.beginPath(); x.arc(ax + ad / 2, ay + ad / 2, ad / 2, 0, Math.PI * 2); x.closePath();
   const photo = profile.avatar ? await new Promise(res => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = profile.avatar; }) : null;
   if (photo) {
@@ -2236,7 +2271,9 @@ async function drawRecap(r) {
   const cx = ax + ad / 2, cy = ay + ad / 2, rad = ad / 2 + 5;
   x.lineWidth = 4.5; x.lineCap = 'round';
   x.strokeStyle = 'rgba(255,255,255,.12)'; x.beginPath(); x.arc(cx, cy, rad, 0, Math.PI * 2); x.stroke();
+  if (hUp) { x.shadowColor = hCol; x.shadowBlur = 14; }
   x.strokeStyle = hCol; x.beginPath(); x.arc(cx, cy, rad, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(.02, Math.min(1, HT.progress))); x.stroke();
+  x.shadowBlur = 0;
   const chipW = HT.to >= 10 ? 44 : 38, chipY = ay + ad - 2;
   rr(cx - chipW / 2 - 2, chipY - 2, chipW + 4, 20, 10, '#1b1d2a');
   rr(cx - chipW / 2, chipY, chipW, 16, 8, hCol);
@@ -2275,17 +2312,31 @@ async function drawRecap(r) {
   let ly = 136;
   for (const k of keys.filter(k => k !== 'health')) {
     const R = LEVEL_RULES[k], t = r.tracks[k], up = t.to > t.from, col = levelColour(t.to);
-    rr(RX, ly, RW, rowH, 20, '#262938');
-    if (up) { x.lineWidth = 2; x.strokeStyle = col; x.beginPath(); x.roundRect(RX + 1, ly + 1, RW - 2, rowH - 2, 19); x.stroke(); }
     const bs = 50, by = ly + (rowH - bs) / 2;
-    rr(RX + 12, by, bs, bs, 15, col);
+    if (up) {
+      // Glowing card tinted in the new level's colour, light rays behind the badge
+      x.save(); x.shadowColor = col; x.shadowBlur = 26; rr(RX, ly, RW, rowH, 20, '#262938'); x.restore();
+      const cg = x.createLinearGradient(RX, 0, RX + RW, 0); cg.addColorStop(0, col + '4d'); cg.addColorStop(1, col + '0d');
+      rr(RX, ly, RW, rowH, 20, cg);
+      x.save(); x.beginPath(); x.roundRect(RX, ly, RW, rowH, 20); x.clip();
+      burst(RX + 12 + bs / 2, by + bs / 2, bs / 2, 62, col); x.restore();
+      x.lineWidth = 2; x.strokeStyle = col; x.beginPath(); x.roundRect(RX + 1, ly + 1, RW - 2, rowH - 2, 19); x.stroke();
+      x.save(); x.shadowColor = col; x.shadowBlur = 16; rr(RX + 12, by, bs, bs, 15, col); x.restore();
+    } else { rr(RX, ly, RW, rowH, 20, '#262938'); rr(RX + 12, by, bs, bs, 15, col); }
     text(String(t.to), RX + 12 + bs / 2, by + bs / 2 + 9, F(900, t.to >= 100 ? 18 : 24), '#14161d', 'center');
     const tx = RX + 74;
     text(`${R.icon} ${R.name}`, tx, ly + rowH / 2 - 14, F(800, 16), '#f5f5f7');
-    const lvText = up ? `Lv ${t.from} → ${t.to}!` : t.to < t.from ? `Lv ${t.from} → ${t.to}` : `Lv ${t.to}`;
+    const lvText = up ? `▲ ${t.from} → ${t.to}` : t.to < t.from ? `Lv ${t.from} → ${t.to}` : `Lv ${t.to}`;
     text(lvText, tx, ly + rowH / 2 + 8, F(up ? 900 : 700, 14), up ? col : '#9a9db0');
     rr(tx, ly + rowH / 2 + 18, 80, 5, 2.5, '#3a3e55');
     if (t.progress > 0) rr(tx, ly + rowH / 2 + 18, Math.max(5, 80 * t.progress), 5, 2.5, col);
+    if (up) {
+      // "Level up!" tab hanging off the top edge, plus sparkles
+      x.font = F(900, 11); const pw = x.measureText('Level up!').width + 16;
+      x.save(); x.shadowColor = col; x.shadowBlur = 10; rr(RX + RW - 12 - pw, ly - 9, pw, 19, 9.5, col); x.restore();
+      text('Level up!', RX + RW - 12 - pw / 2, ly + 4.5, F(900, 11), '#14161d', 'center');
+      sparkle(RX + 12 + bs - 2, by + 2, 5, '#fff'); sparkle(RX + 14, by + bs - 4, 3.5, '#fff');
+    }
     const gn = t.gain;
     text(`${gn >= 0 ? '+' : '−'}${Math.abs(gn)} XP`, RX + RW - 12, ly + rowH / 2 + 7, F(900, 18), gn > 0 ? '#ffd43b' : gn < 0 ? '#ff6b6b' : '#6f7389', 'right');
     ly += rowH + 10;

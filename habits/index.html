@@ -1236,7 +1236,7 @@ function pageScrollTo(y, smooth) {
   if (sc) sc.scrollTo({ top: y, behavior: smooth ? 'smooth' : 'auto' });
 }
 // Bump this with every update so you can check which version your phone has loaded (⚙︎ menu)
-const APP_VERSION = '23 Dec 2026, 6:25 pm';
+const APP_VERSION = '23 Dec 2026, 6:30 pm';
 /* ---------- Storage ---------- */
 const KEY_DATA = 'habit-tracker:entries';
 const KEY_DIRTY = 'habit-tracker:dirty';
@@ -2266,8 +2266,7 @@ async function drawRecap(r) {
   rr(LX, y, LW, gymH, 22, gd ? '#33CCFF' : '#262938');
   x.globalAlpha = gd ? 1 : 0.45; text('🏋️', LX + 18, y + gymH / 2 + 12, F(400, 32), '#000'); x.globalAlpha = 1;
   text('Gym', LX + 72, y + gymH / 2 - 4, F(800, 16), gd ? '#0d1b24' : '#6f7389');
-  const gMin = gd ? gymMins[r.ds] : 0;
-  text(gd ? (gMin ? fmtMins(gMin) : 'Done') : 'No gym', LX + 72, y + gymH / 2 + 24, F(900, 26), gd ? '#0d1b24' : '#6f7389');
+  text(gd ? 'Done' : 'No gym', LX + 72, y + gymH / 2 + 24, F(900, 26), gd ? '#0d1b24' : '#6f7389');
 
   // Right column: Gym and Running levels, then this week so far
   const RX = 380, RW = 230;
@@ -2521,9 +2520,6 @@ $('avatarBtn').addEventListener('click', () => openSettings());
 /* ---------- Past day overview (read-only) ---------- */
 // Steps and sleep from Apple Health (via your sheet), shown once any have been imported
 let healthDaily = readJSON('habit-tracker:health-daily', {});
-// Gym workout minutes per day, from Apple Health (via the sheet)
-let gymMins = readJSON('habit-tracker:gym-mins', {});
-const fmtMins = m => m >= 60 ? `${Math.floor(m / 60)}h ${m % 60 ? (m % 60) + 'm' : ''}`.trim() : `${m} min`;
 function healthItems(ds, item) {
   if (!Object.keys(healthDaily).length) return '';
   const h = healthDaily[ds] || {};
@@ -2614,7 +2610,7 @@ function showDay(ds) {
     </div>
     <div class="day-list">
       ${item('👟', 'Run', e.run ? `${e.km ? fmt(e.km) + ' km' : 'Yes'}` : 'No run', e.run)}
-      ${item('🏋️', 'Gym', e.gym ? (gymMins[ds] ? '🕒 ' + fmtMins(gymMins[ds]) : 'Yes') : 'No', e.gym)}
+      ${item('🏋️', 'Gym', e.gym ? 'Yes' : 'No', e.gym)}
     </div>
     ${e.run ? '<div id="runRoutes"></div>' : ''}
     ${healthItems(ds, item)}
@@ -3158,11 +3154,7 @@ async function sync(pull) {
         for (const k of Object.keys(sleepAvgCache)) delete sleepAvgCache[k];
         renderCurrent();
       }
-      if (Array.isArray(data.health)) {
-        const gm = {}; data.health.forEach(h => { if (h && h.gymMins > 0) gm[h.date] = Math.round(h.gymMins); });
-        if (JSON.stringify(gm) !== JSON.stringify(gymMins)) { gymMins = gm; writeJSON('habit-tracker:gym-mins', gymMins); }
-        applyHealth(data.health);
-      }
+      if (Array.isArray(data.health)) applyHealth(data.health);
       else if (healthAsked()) { clearHealthAsked(); toast('⌚ Your sheet isn\'t sending Apple Health data yet.\nUpdate the Apps Script and deploy a new version.'); }
     }
 

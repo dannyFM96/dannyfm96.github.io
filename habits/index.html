@@ -1236,7 +1236,7 @@ function pageScrollTo(y, smooth) {
   if (sc) sc.scrollTo({ top: y, behavior: smooth ? 'smooth' : 'auto' });
 }
 // Bump this with every update so you can check which version your phone has loaded (⚙︎ menu)
-const APP_VERSION = '23 Dec 2026, 6:45 pm';
+const APP_VERSION = '23 Dec 2026, 6:55 pm';
 /* ---------- Storage ---------- */
 const KEY_DATA = 'habit-tracker:entries';
 const KEY_DIRTY = 'habit-tracker:dirty';
@@ -2255,7 +2255,11 @@ async function drawRecap(r) {
   } else text('Daily recap', 30, 82, F(900, 32), '#f5f5f7');
   const name = (profile.name || 'danny').trim(), ad = 62, ax = 610 - ad, ay = 20;
   const HT = r.tracks.health, hCol = levelColour(HT.to), hUp = HT.to > HT.from;
-  if (hUp) { burst(ax + ad / 2, ay + ad / 2, ad / 2, ad / 2 + 24, hCol); sparkle(ax - 4, ay + 6, 5, '#fff'); sparkle(ax + ad + 2, ay + ad - 4, 6, hCol); }
+  if (hUp) {
+    burst(ax + ad / 2, ay + ad / 2, ad / 2, ad / 2 + 36, hCol);
+    sparkle(ax - 6, ay + 4, 6, '#fff'); sparkle(ax + ad + 4, ay + ad - 2, 7, hCol);
+    sparkle(ax + ad + 2, ay - 2, 4, '#ffd43b'); sparkle(ax - 10, ay + ad - 10, 4, hCol);
+  }
   x.save(); x.beginPath(); x.arc(ax + ad / 2, ay + ad / 2, ad / 2, 0, Math.PI * 2); x.closePath();
   const photo = profile.avatar ? await new Promise(res => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = profile.avatar; }) : null;
   if (photo) {
@@ -2276,10 +2280,19 @@ async function drawRecap(r) {
   x.shadowBlur = 0;
   const chipW = HT.to >= 10 ? 44 : 38, chipY = ay + ad - 2;
   rr(cx - chipW / 2 - 2, chipY - 2, chipW + 4, 20, 10, '#1b1d2a');
-  rr(cx - chipW / 2, chipY, chipW, 16, 8, hCol);
+  if (hUp) { x.save(); x.shadowColor = hCol; x.shadowBlur = 12; rr(cx - chipW / 2, chipY, chipW, 16, 8, hCol); x.restore(); }
+  else rr(cx - chipW / 2, chipY, chipW, 16, 8, hCol);
   text(`❤️ ${HT.to}`, cx, chipY + 12.5, F(900, 11), '#10121b', 'center');
   text(name, ax - 16, ay + 28, F(900, 19), '#f5f5f7', 'right');
-  text(hUp ? `Level up! ${HT.from} → ${HT.to}` : `Level ${HT.to}${HT.gain ? `  ·  +${HT.gain} XP` : ''}`, ax - 16, ay + 48, F(800, 13), hUp ? hCol : '#9a9db0', 'right');
+  if (hUp) {
+    // Glowing "Level up!" pill under your name, with the jump in levels
+    const lbl = `Level up!  ▲ ${HT.from} → ${HT.to}`;
+    x.font = F(900, 12); const pw = x.measureText(lbl).width + 20, px = ax - 16 - pw, py = ay + 36;
+    x.save(); x.shadowColor = hCol; x.shadowBlur = 14; rr(px, py, pw, 22, 11, hCol); x.restore();
+    text(lbl, px + pw / 2, py + 15.5, F(900, 12), '#14161d', 'center');
+    if (HT.gain) text(`+${HT.gain} XP`, ax - 16, py + 40, F(900, 13), '#ffd43b', 'right');
+    sparkle(px - 4, py + 2, 4.5, '#ffd43b'); sparkle(px + pw + 2, py + 20, 3.5, '#fff');
+  } else text(`Level ${HT.to}${HT.gain ? `  ·  +${HT.gain} XP` : ''}`, ax - 16, ay + 48, F(800, 13), '#9a9db0', 'right');
 
   // Left column: run tile (with map), pace and heart rate, gym tile
   const LX = 30, LW = 330;

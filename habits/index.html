@@ -1236,7 +1236,7 @@ function pageScrollTo(y, smooth) {
   if (sc) sc.scrollTo({ top: y, behavior: smooth ? 'smooth' : 'auto' });
 }
 // Bump this with every update so you can check which version your phone has loaded (⚙︎ menu)
-const APP_VERSION = '24 Dec 2026, 6:45 am';
+const APP_VERSION = '24 Dec 2026, 6:50 am';
 /* ---------- Storage ---------- */
 const KEY_DATA = 'habit-tracker:entries';
 const KEY_DIRTY = 'habit-tracker:dirty';
@@ -2391,9 +2391,9 @@ async function drawRecap(r) {
   }
   // Exercise sessions bar
   text('🏃 Exercise sessions', RX + P, wy + 70, F(700, 10), '#9097b5');
-  text(`${wkSessions} / 5${wkSessions > 5 ? ' 🔥' : ''}`, RX + RW - P, wy + 70, F(800, 11), '#f7f8ff', 'right');
+  text(`${wkSessions} / ${WEEK_RULES.exerciseTarget}${wkSessions > WEEK_RULES.exerciseTarget ? ' 🔥' : ''}`, RX + RW - P, wy + 70, F(800, 11), '#f7f8ff', 'right');
   rr(RX + P, wy + 75, IW, 7, 3.5, '#05060b');
-  if (wkSessions > 0) { const gg = x.createLinearGradient(RX + P, 0, RX + P + IW, 0); gg.addColorStop(0, '#b5ff3b'); gg.addColorStop(1, '#3ef08a'); rr(RX + P, wy + 75, Math.max(7, IW * Math.min(1, wkSessions / 5)), 7, 3.5, gg); }
+  if (wkSessions > 0) { const gg = x.createLinearGradient(RX + P, 0, RX + P + IW, 0); gg.addColorStop(0, '#b5ff3b'); gg.addColorStop(1, '#3ef08a'); rr(RX + P, wy + 75, Math.max(7, IW * Math.min(1, wkSessions / WEEK_RULES.exerciseTarget)), 7, 3.5, gg); }
   // Running and gym tiles
   const tw = (IW - 6) / 2, ty = wy + 89, th = wh - 89 - P;
   const tileW = (tx, emoji, val, lbl) => {
@@ -2784,7 +2784,7 @@ const WEEK_RULES = {
   stepsPerfect: 10000,      // steps a day for full marks (0 steps = 0)
   sleepPerfect: 480,        // minutes of sleep a night for full marks (0 = 0)
   sleepFillDays: 30,        // a night with no sleep data counts as your average over this many days before
-  exerciseTarget: 5,        // runs + gym sessions for a perfect score
+  exerciseTarget: 4,        // runs + gym sessions for a perfect score
   exerciseMaxCredit: 7,     // sessions above target (up to this many) earn bonus that can offset other areas
   exerciseBonusRate: 0.5,   // each extra session counts as half a session
   weekendDays: [5, 6, 0],   // Fri, Sat, Sun count as the weekend (0 = Sunday)

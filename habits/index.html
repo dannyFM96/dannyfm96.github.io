@@ -1236,7 +1236,7 @@ function pageScrollTo(y, smooth) {
   if (sc) sc.scrollTo({ top: y, behavior: smooth ? 'smooth' : 'auto' });
 }
 // Bump this with every update so you can check which version your phone has loaded (⚙︎ menu)
-const APP_VERSION = '23 Dec 2026, 7:20 pm';
+const APP_VERSION = '24 Dec 2026, 6:30 am';
 /* ---------- Storage ---------- */
 const KEY_DATA = 'habit-tracker:entries';
 const KEY_DIRTY = 'habit-tracker:dirty';
@@ -2379,7 +2379,13 @@ async function drawRecap(r) {
     const future = ds > r.ds, trained = !future && !!(ee.run || ee.gym);
     rr(sx, sy, sq, sh, 6.5, trained ? '#22d3ee' : future ? 'rgba(31,34,56,.45)' : '#1f2238');
     if (ds === r.ds) { x.lineWidth = 2; x.strokeStyle = '#ff2e7e'; x.beginPath(); x.roundRect(sx + 1, sy + 1, sq - 2, sh - 2, 5.5); x.stroke(); }
-    text(letters[i], sx + sq / 2, sy + 15.5, F(800, 11), trained ? 'rgba(4,32,43,.9)' : '#9097b5', 'center');
+    text(letters[i], sx + sq / 2, sy + (trained ? 13.5 : 15.5), F(800, 11), trained ? 'rgba(4,32,43,.9)' : '#9097b5', 'center');
+    // Tiny emoji hanging off the bottom edge showing what you did
+    if (trained) {
+      const em = (ee.run ? '👟' : '') + (ee.gym ? '🏋️' : '');
+      x.save(); x.shadowColor = 'rgba(0,0,0,.55)'; x.shadowBlur = 3;
+      text(em, sx + sq / 2, sy + sh + 3.5, F(400, ee.run && ee.gym ? 7.5 : 9), '#000', 'center'); x.restore();
+    }
   }
   // Exercise sessions bar
   text('🏃 Exercise sessions', RX + P, wy + 70, F(700, 10), '#9097b5');

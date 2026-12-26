@@ -465,6 +465,7 @@ function buildWorld(def) { cradle(def); digPits(def);
   gpts.push({ x: W + 1700, y: bottom, m: 'k' }, { x: -1700, y: bottom, m: 'k' });
   polys.push(gpts);
   for (const isl of def.islands || []) polys.push(smoothPath(isl, true));
+  slopeGreen(def, polys);
   // cut the cup into the surface it sits on
   const cupX = def.cup, xl = cupX - CUP_W / 2, xr = cupX + CUP_W / 2;
   let best = null;
@@ -511,6 +512,26 @@ function buildWorld(def) { cradle(def); digPits(def);
   return world;
 }
 
+// Greens. The hole sits on a level patch of its own, and from there the green climbs or falls away on each side: leaning one way, up on a shelf, or down in a
+// dip, evenly or in one step. Never so steep that a ball left on it trickles away
+const LEVEL = 46, LEAN = .092; // how far either side of the hole is dead level, and the steepest a green gets
+function slopeGreen(def, polys) {
+  const cup = def.cup0 ?? def.cup; let S = null; for (const P of polys) for (let i = 0; i < P.length - 1; i++) { const a = P[i], b = P[i + 1]; if (a.m !== 'n' || !(a.x <= cup && b.x > cup)) continue; const y = lerp(a.y, b.y, (cup - a.x) / (b.x - a.x)); if (!S || y < S.y) S = { P, i, y }; } if (!S) return;
+  const P = S.P; let i0 = S.i, i1 = S.i + 1; while (i0 > 0 && P[i0 - 1].m === 'n' && P[i0 - 1].x < P[i0].x) i0--; while (i1 < P.length - 1 && P[i1].m === 'n' && P[i1 + 1].x > P[i1].x) i1++; const x0 = P[i0].x, x1 = P[i1].x;
+  if (!def.nobox) { const R = RNG((def.seed || 1) * 5431 + Math.round(def.W || 0) + 7), near = (e, s) => ['water', 'geysers', 'pads', 'boulders', 'bridges', 'trestles', 'wheels', 'pits', 'lamps', 'falls'].some(k => (def[k] || []).some(q => [q[0], q[k === 'bridges' ? 2 : k === 'water' || k === 'pits' ? 1 : 0]].some(v => (v - e) * s > -30 && (v - e) * s < 190)));
+    // the ground on either side goes up or down with the edge of the green for a little way, unless something stands or ends there
+    const room = (i, s) => { let j = i; while (P[j + s] && (P[j + s].x - P[j].x) * s > 1 && Math.abs(P[j + s].y - P[j].y) < Math.abs(P[j + s].x - P[j].x) * .55) { j += s; if (Math.abs(P[j].x - P[i].x) > 150) return true; } return false; };
+    const E = [{ s: -1, i: i0, x: x0 }, { s: 1, i: i1, x: x1 }]; for (const e of E) { e.y = P[e.i].y; e.run = Math.abs(e.x - cup) - LEVEL; e.free = !near(e.x, e.s) && room(e.i, e.s) ? 12 : 0; } const run = Math.min(E[0].run, E[1].run); if (run < 26) return;
+    const k = def.mild ? .45 : 1, pitch = () => R.r(.052, .078) * k, dir = R() < .5 ? -1 : 1, lean = E[0].free && E[1].free && R() < .6, ym = (E[0].y + E[1].y) / 2; let y = ym;
+    if (!lean) y = ym + dir * Math.min(24, pitch() * run); // a dip or a shelf
+    for (const e of E) { const want = lean ? y + e.s * dir * Math.min(25, pitch() * e.run) : e.y; e.to = e.y + clamp(want - e.y, -e.free, e.free); }
+    for (let n = 0; n < 12 && E.some(e => Math.abs(e.to - y) > .08 * e.run); n++) { y = lerp(y, (E[0].to * E[1].run + E[1].to * E[0].run) / (E[0].run + E[1].run), .3); for (const e of E) if (e.free) e.to = y + clamp(e.to - y, -.08 * e.run, .08 * e.run); }
+    for (const e of E) { const D = e.to - y, avg = Math.abs(D) / e.run, step = R() < .35 && avg < .055, amp = Math.max(0, LEAN - avg * 1.25) * e.run / TAU * (step ? 0 : R.r(.5, 1)) * R.pick([-1, 1]) * Math.min(1, k + .2), at = R.r(.4, .6), w = Math.min(.5, Math.max(.2, avg * .75 / LEAN)), sh = e.to - e.y;
+      const h = (u) => y + D * (step ? smooth(at - w, at + w, u) * .9 + u * .1 : u * .5 + smooth(0, 1, u) * .5) + amp * Math.sin(u * TAU) * smooth(0, .25, u) * smooth(1, .75, u);
+      for (let i = i0; i <= i1; i++) { const d = (P[i].x - cup) * e.s; if (d >= 0) P[i].y = h(clamp((d - LEVEL) / e.run)); }
+      if (sh) for (let i = e.i + e.s; P[i] && (P[i].x - e.x) * e.s < 150 && (P[i].x - P[i - e.s].x) * e.s > 0; i += e.s) P[i].y += sh * smooth(150, 0, (P[i].x - e.x) * e.s); } }
+  if (def.nobox || def.cup0 != null) { const c = def.cup, j = P.findIndex((p, i) => i >= i0 && i < i1 && p.x <= c && P[i + 1].x > c); if (j < 0) return; const yc = lerp(P[j].y, P[j + 1].y, (c - P[j].x) / (P[j + 1].x - P[j].x)); for (let i = i0; i <= i1; i++) { const u = 1 - smooth(LEVEL, LEVEL + 120, Math.abs(P[i].x - c)); if (u > 0) P[i].y = lerp(P[i].y, yc, u); } } // the pin has been moved
+}
 // a trampoline is there to get you up a wall, so it stands right against it, wherever the hole was drawn to have it
 function hugWalls(w, set) {
   for (const p of w.pads) { let to = null; for (const s of [1, -1]) for (let k = 0; k < 300; k += 2) { const x = p.x + s * k; if (to && k > to.k) break; if (![22, 34, 46].some(h => touch(set, x, p.y - h, 3))) continue; const steep = [0, 6, 12, 18, 24].some(e => touch(set, x + s * e, p.y - 62, 3)); if (steep && surfaceAt(w, x + s * 40, p.y - 700, set).y < p.y - 34) to = { k, s, x }; break; }
@@ -2703,7 +2724,7 @@ async function grow(e, salt, i) { // a brand-new hole, proved finishable, and fo
   const theme = TOURS[e.t].course, calm = COND.wind, wind = windFor(salt + i * 13); for (let k = 0; k < 9; k++) {
     const seed = salt * 7919 + i * 104729 + k * 1299709, base = { hard: e.shots ? .25 + e.t * .03 : clamp(.2 + e.t * .075 + i * .04), air: e.shots || (salt + i) % 5 !== 3, theme };
     if (e.type === 'drive') return range(seed % 99991, theme); if (e.type === 'putt') return bigGreen(seed % 99991, theme, e);
-    if (e.shots) { let d; for (let j = 0; j < 40; j++) { try { d = makeHole(seed + j * 7717, base.hard, true, theme); } catch (_) { continue; } if ((d.caves || []).length || (d.islands || []).length && e.type !== 'pure') continue; d.par = 3; d.nopit = true; const w = buildWorld(d); try { buildWay(w, buildField(w)); } catch (_) { continue; } layTurf(w); if (d.spots = findSpots(w, e)) return d; } }
+    if (e.shots) { let d; for (let j = 0; j < 40; j++) { try { d = makeHole(seed + j * 7717, base.hard, true, theme); } catch (_) { continue; } if ((d.caves || []).length || (d.islands || []).length && e.type !== 'pure') continue; d.par = 3; d.nopit = true; if (e.type === 'pin') d.mild = 1; const w = buildWorld(d); try { buildWay(w, buildField(w)); } catch (_) { continue; } layTurf(w); if (d.spots = findSpots(w, e)) return d; } }
     const h = await Maker.ask({ seed, ...base, wx: wind, wet: WET[COND.weather] || 0 }); if (!h) continue; const d = makeHole(h.seed, h.hard, h.air, h.theme); d.par = h.par; if (e.type === 'clean') { buildWorld(d); if (!(d.pits || []).length && !(d.water || []).length && k < 7) continue; } return d; }
   return HIGH[i % HIGH.length]; }
 // a firm putt from here gets all the way to the hole, over whatever is between
@@ -2756,7 +2777,7 @@ function evHoled() { const e = G.ev; G.doneLen = showFor(e.type === 'updown' && 
 // closest to the pin: a new hole is cut in the green for every ball, well away from the last one, so no shot can simply be repeated
 function pinSpots(w, n) { const c = w.cup, ok = []; const fine = (x) => [-34, 0, 34].every(q => { const s = surfaceAt(w, x + q, c.y - 90); return s.m === 'n' && Math.abs(s.nx) < .11 && Math.abs(s.y - c.y) < 40; }); for (const s of [-1, 1]) for (let x = c.x + (s > 0 ? 0 : -7); Math.abs(x - c.x) < 420 && (fine(x) || Math.abs(x - c.x) < 60); x += s * 7) if (fine(x)) ok.push(Math.round(x));
   const out = [Math.round(c.x)]; while (out.length < n) { const last = out[out.length - 1], far = (x) => Math.min(Math.abs(x - last), 80) + 3 * Math.min(34, ...out.map(q => Math.abs(q - x))) + Math.random() * 40; out.push(ok.length ? ok.reduce((a, b) => far(b) > far(a) ? b : a) : last); } return out; }
-async function newPin() { const e = G.ev; G.mode = 'done'; G.doneT = -1; G.show = null; G.walk = null; G.scout = null; hud(); await iris(1); if (G.ev !== e) return; Prep.defs[0] = Promise.resolve({ ...G.w.def, cup: e.cups[e.k] }); await loadHole(0); if (G.ev !== e) return; evPlace(); G.mode = 'intro'; G.intro = 0; G.fly = planFly(); Object.assign(G.cam, flyAt(G.fly, 0)); hud(); iris(0); }
+async function newPin() { const e = G.ev; G.mode = 'done'; G.doneT = -1; G.show = null; G.walk = null; G.scout = null; hud(); await iris(1); if (G.ev !== e) return; Prep.defs[0] = Promise.resolve({ ...G.w.def, cup0: G.w.def.cup0 ?? G.w.def.cup, cup: e.cups[e.k] }); await loadHole(0); if (G.ev !== e) return; evPlace(); G.mode = 'intro'; G.intro = 0; G.fly = planFly(); Object.assign(G.cam, flyAt(G.fly, 0)); hud(); iris(0); }
 function evNext() { const e = G.ev; e.k++; G.pures = 0; if (e.k >= e.n) { G.mode = 'done'; G.doneT = -1; evResult(); return; } if (e.type === 'pin') { newPin(); return; } if (!e.spots.marks) { const a = e.spots[e.k - 1], b = e.spots[e.k]; if (a.x === b.x) { const d = Math.abs(G.cam.x - b.x); evPlace(); G.mode = 'intro'; G.intro = 0; G.fly = glideTo(clamp(.6 + d / 1900, .8, 1.7)); hud(); return; } } G.mode = 'walk'; G.scout = null; G.walk = { st: 'out', t: 0, swap: null, quick: true, k: 0, ph: .1, way: 1, tx: G.golfer.x }; hud(); }
 const evValue = () => { const e = G.ev, r = store.round; if (e.type === 'clock') return e.time; if (e.type === 'survive') return e.got; if (e.type === 'clean') return (r.st || {}).h || 0; if (e.type === 'birdie') return (r.st || {}).b || 0; if (!e.shots) return r.scores.reduce((a, s, i) => a + s - r.pars[i], 0); return ['pin', 'drive'].includes(e.type) ? e.best : e.got; };
 const medalFor = (e, v) => { const g = e.goal; if (!g) return 0; let m = 0; for (let i = 0; i < 3; i++) if (e.chal.low ? v <= g[i] + 1e-9 : v >= g[i]) m = i + 1; return m; };

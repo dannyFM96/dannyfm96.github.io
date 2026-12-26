@@ -53,7 +53,7 @@ body[data-mode=aim] #swing{opacity:1}body[data-mode=walk] #swing{opacity:.45}bod
 #swing svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}#swing circle{fill:rgba(4,24,26,.34);stroke:rgba(243,251,239,.4);stroke-width:1.5}#swing.held circle{stroke:var(--gold)}#dial path{fill:var(--gold);stroke:none}#dial line{stroke:var(--gold);stroke-width:3;stroke-dasharray:1 6;stroke-linecap:round}
 #knob{position:absolute;left:31px;top:31px;width:62px;height:62px;border-radius:50%;background:rgba(243,251,239,.9);color:#16302b;font-weight:700;font-size:17px;display:grid;place-items:center;text-shadow:none;box-shadow:0 2px 12px rgba(2,14,16,.5)}#swing.held #knob{background:var(--gold)}
 #vs{display:flex;gap:8px;margin-top:6px}#vs span{padding:2px 12px;border-radius:14px;background:rgba(4,24,26,.5);font-size:15px;opacity:.75}#vs .up{background:var(--gold);color:#1d1502;opacity:1;text-shadow:none}
-body[data-cpu="1"] #swing{opacity:0!important}
+body[data-cpu="1"] #swing{opacity:0!important}body[data-jump="1"] #swing{opacity:1!important}body[data-jump="1"] #dial,body[data-jump="1"] #noloft{opacity:0}body[data-jump="1"] #knob{background:#7ff0c8;animation:throb .5s ease-in-out infinite alternate}@keyframes throb{to{transform:scale(1.09)}}
 #zoomr{margin-top:6px;min-height:36px;padding:4px 14px;border-radius:18px;background:rgba(4,24,26,.72);font-size:15px;pointer-events:auto}#zoomr:after{content:'  ×';white-space:pre;color:var(--gold)}#zoomr[hidden]{display:none}#nines{margin:0}#nines[hidden]{display:none}.short #menu{gap:7px}.short #holes button{min-height:56px}#wind{display:flex;align-items:center;gap:6px;margin-top:5px;font-size:16px;text-shadow:0 1px 4px rgba(0,20,24,.8)}#wind[hidden]{display:none}#wind svg{width:22px;height:22px;stroke:var(--gold);stroke-width:2.6;fill:none}#wind b{font:400 21px/1 Marcellus,Georgia,serif}#wind span{color:var(--ink);opacity:.9}#wind b+span,#wind svg~span{margin-left:8px}#lie{display:inline-block;margin-top:6px;padding:2px 12px;border-radius:14px;background:rgba(84,60,20,.78);font-size:15px}
 .pu{width:54px;height:54px;border-radius:50%;position:relative;display:grid;place-items:center;background:radial-gradient(circle at 34% 28%,var(--p),var(--q) 78%);box-shadow:0 2px 8px rgba(2,14,16,.5),inset 0 0 0 2px rgba(255,255,255,.35);transition:transform .15s}.pu svg{width:34px;height:34px;filter:drop-shadow(0 1px 1px rgba(0,0,0,.35))}.pu.on{transform:scale(1.14);box-shadow:0 0 0 3px #fff,0 0 22px 4px var(--p)}
 .pu.big{width:84px;height:84px;animation:pop .7s cubic-bezier(.2,1.6,.4,1) both;box-shadow:0 0 0 3px #fff,0 0 44px 8px var(--p)}.pu.big svg{width:54px;height:54px}@keyframes pop{0%{transform:scale(0) rotate(-140deg)}70%{transform:scale(1.18) rotate(8deg)}100%{transform:none}}
@@ -508,7 +508,7 @@ function makeSegs(polys, extra) {
   };
   for (const p of polys) for (let i = 0; i < p.length; i++) add(p[i], p[(i + 1) % p.length]);
   for (const p of extra) { for (let i = 0; i < p.length - 1; i++) add(p[i], p[i + 1]); if (p.closed) add(p[p.length - 1], p[0]); }
-  return { S, grid };
+  return { S, grid, add };
 }
 // deepest contact for a circle; radius must stay under 24
 const HIT = { d: 0, nx: 0, ny: 0, m: 'f' };
@@ -566,6 +566,10 @@ function movers(w, t) {
   return A;
 }
 function newBall(x, y) { return { x, y, vx: 0, vy: 0, rest: true, slow: 0, spin: 0, m: 'f', nx: 0, ny: -1, air: 0, ev: [] }; }
+// the double jump: a kick upwards from wherever the ball is, about eleven metres' worth
+function jumpBall(w, b) { b.vy = Math.min(b.vy, 0) * .45 - Math.sqrt(2 * w.g * 120); b.air = 1; b.slow = 0; b.lip = 0; b.ev.push({ k: 'jump', x: b.x, y: b.y }); }
+// ice laid over water once it has frozen: solid from then on, for whoever plays the hole
+function freezeWater(w, q) { if (q.ice) return; q.ice = true; const m = w.lava ? 'k' : 'i'; for (const s of [w.ballSet, w.runSet]) s.add({ x: q.x0, y: q.y, m }, { x: q.x1, y: q.y, m }); }
 // one fixed step. Fills b.ev with things that happened so sound and particles can react.
 // a small fast ball can skip through thin ground in one step, so quick movement is split up
 function stepBall(w, b, dt, t) { const n = Math.min(8, Math.max(1, Math.ceil(Math.hypot(b.vx, b.vy) * dt / (BALL_R * .55)))); for (let i = 0; i < n && !b.rest; i++) stepBallOnce(w, b, dt / n, t); }
@@ -586,6 +590,7 @@ function stepBallOnce(w, b, dt, t) {
   if (b.air > .04 && w.wx) b.vx += w.wx * dt;
   for (const q of w.devils) { const x = devilX(q, t), d = b.x - x; if (Math.abs(d) < 36 && b.y < q.y + 20 && b.y > q.y - q.H) { b.vy += (-560 - b.vy) * 4.5 * dt; if (b.y < q.y - q.H * .72) b.vx += (Math.sin(t / q.T * TAU) >= 0 ? 1 : -1) * Math.sign(q.b - q.a) * 900 * dt; else b.vx += (-d * 9 - b.vx * .6) * dt * 3; b.air = 1; b.slow = 0; } }
   for (const f of w.falls) if (Math.abs(b.x - f.x) < f.w * .5 && b.y > f.y0 && b.y < f.y1) { if (b.vy < 520) b.vy += (520 - b.vy) * 4 * dt; b.vx *= 1 - 3 * dt; }
+  if (b.tj > 0 && !b.sink && (b.tj -= dt) <= 0) jumpBall(w, b); // an opponent picks his moment before he swings
   b.x += b.vx * dt; b.y += b.vy * dt; b.air += dt;
   if (w.live) for (const a of movers(w, t)) { const ex = a.bx - a.ax, ey = a.by - a.ay, k = clamp(((b.x - a.ax) * ex + (b.y - a.ay) * ey) / (ex * ex + ey * ey)), qx = a.ax + ex * k, qy = a.ay + ey * k, dx = b.x - qx, dy = b.y - qy, d = Math.hypot(dx, dy), R = BALL_R + a.r; if (d >= R || d < 1e-4) continue;
     const nx = dx / d, ny = dy / d; b.x = qx + nx * R; b.y = qy + ny * R; const sx = a.om ? -a.om * (qy - a.cy) : a.vx, sy = a.om ? a.om * (qx - a.cx) : a.vy, vr = (b.vx - sx) * nx + (b.vy - sy) * ny; b.slow = 0; if (vr < 0) { b.vx -= 1.55 * vr * nx; b.vy -= 1.55 * vr * ny; if (vr < -60) b.ev.push({ k: 'knock', v: -vr, x: b.x, y: b.y }); } }
@@ -606,6 +611,8 @@ function stepBallOnce(w, b, dt, t) {
     if (b.sticky && ny < -.4 && !b.sink) { b.vx = b.vy = 0; b.rest = true; b.ev.push({ k: 'stick', x: b.x, y: b.y }, { k: 'rest' }); return; }
     if (ny < -.35) ground = true;
   }
+  // a freeze ball turns the water it touches to ice, bounces off it, and can be played from there
+  if (b.frost && !b.sink) for (const q of w.water) if (!q.ice && b.x > q.x0 && b.x < q.x1 && b.y > q.y - BALL_R && b.y < q.y + 40) { if (!(b.iced ||= []).includes(q)) { b.iced.push(q); b.ev.push({ k: 'freeze', q, x: b.x }); } b.y = q.y - BALL_R; b.m = w.lava ? 'k' : 'i'; b.nx = 0; b.ny = -1; if (b.vy > 46) { b.ev.push({ k: 'hit', v: b.vy, m: b.m, x: b.x, y: q.y, nx: 0, ny: -1 }); b.vy *= -.58; b.vx *= .95; } else if (b.vy > 0) { b.vy = 0; ground = true; } }
   if (ground) {
     b.air = 0;
     const M = MAT[b.m], sp = Math.hypot(b.vx, b.vy), dec = M.roll * (1 + .4 * w.wet) * dt;
@@ -618,7 +625,7 @@ function stepBallOnce(w, b, dt, t) {
   // the flagstick stops a ball that flies into it, but only now and then: most pass it on one side or the other. strike() decides which shots would
   if (b.pin && !b.sink && (ox - c.x) * (b.x - c.x) <= 0 && ox !== b.x && b.y > c.y - 100 && b.y < c.y - 11) { b.vx *= -.12; b.vy *= .45; b.x = c.x + Math.sign(ox - c.x || 1) * 2; b.pin = 0; b.ev.push({ k: 'pin', x: b.x, y: b.y }); }
   if (b.sink > .55 && b.y > c.y + CUP_D - BALL_R - 4) { b.rest = true; b.holed = true; b.vx = b.vy = 0; b.ev.push({ k: 'holed' }); return; }
-  for (const q of w.water) if (b.x > q.x0 && b.x < q.x1 && b.y > q.y + 5 && b.y < q.y + 400) { b.rest = true; b.lost = 'water'; b.ev.push({ k: 'splash', x: b.x, y: q.y, v: Math.hypot(b.vx, b.vy) }); return; }
+  for (const q of w.water) if (!q.ice && b.x > q.x0 && b.x < q.x1 && b.y > q.y + 5 && b.y < q.y + 400) { b.rest = true; b.lost = 'water'; b.ev.push({ k: 'splash', x: b.x, y: q.y, v: Math.hypot(b.vx, b.vy) }); return; }
   for (const q of w.pits) if (b.x > q.x0 && b.x < q.x1 && b.y > q.y + 120 && b.y < q.y + 300) { b.rest = true; b.lost = 'pit'; b.ev.push({ k: 'out', pit: 1 }); return; }
   if (b.x < -230 || b.x > w.W + 230 || b.y > w.bottom + 100) { b.rest = true; b.lost = 'out'; b.ev.push({ k: 'out' }); }
 }
@@ -1458,10 +1465,10 @@ void main(){ vec2 uv=(vP-uB.xy)/uB.zw; float n0=texture(uN,vP*.0021).r, n1=textu
  c+=cSky*.20*(1.-smoothstep(-2.,85.,b)); vec3 a=c; for(int i=0;i<8;i++){ vec2 q=uLt[i].xy-vP; float k=max(0.,1.-length(q)/uLt[i].z); c+=uLc[i]*k*k*uLt[i].w*(.10+a*4.2); }
  float al=smoothstep(-3.,3.,b); o=vec4(c*al,al); }`;
 const FS_WATER = `#version 300 es
-precision highp float; in vec2 vP; out vec4 o; uniform sampler2D uS,uN,uD; uniform vec4 uB,uV; uniform vec3 cW,cSun,cSky,cGlow; uniform float uY,uT,uCave,uLava; uniform vec2 uRes; uniform vec4 uRp[8];
+precision highp float; in vec2 vP; out vec4 o; uniform sampler2D uS,uN,uD; uniform vec4 uB,uV; uniform vec3 cW,cSun,cSky,cGlow; uniform float uY,uT,uCave,uLava; uniform vec2 uRes,uFz; uniform vec4 uRp[8];
 float W(float x){ float h=sin(x*.021+uT*.7)*.5+sin(x*.047-uT*1.1)*.35+sin(x*.11+uT*1.6)*.18; for(int i=0;i<8;i++){ float r=abs(x-uRp[i].x),g=uRp[i].y; h+=uRp[i].z*exp(-g*1.7)*sin(r*.12-g*9.)*exp(-abs(r-g*120.)*.022); } return h; }
 vec2 S(vec2 p){ return ((p-uV.xy)*uV.zw)*.5+.5; }
-void main(){ float ys=uY+W(vP.x), dp=vP.y-ys; if(dp<-1.) discard; float td=texture(uD,(vP-uB.xy)/uB.zw).r; if(td>1.5) discard;
+void main(){ float ic=uFz.x<0.?0.:smoothstep(0.,90.,uFz.x*1100.-abs(vP.x-uFz.y)); float ys=uY+W(vP.x)*(1.-ic), dp=vP.y-ys; if(dp<-1.) discard; float td=texture(uD,(vP-uB.xy)/uB.zw).r; if(td>1.5) discard;
  float n=texture(uN,vec2(vP.x*.0045+uT*.012,vP.y*.016-uT*.02)).r-.5, n2=texture(uN,vec2(vP.x*.011-uT*.02,vP.y*.03+uT*.014)).r-.5;
  vec2 off=vec2(n*16.+n2*9.,n2*5.)*smoothstep(0.,26.,dp); vec3 re=texture(uS,clamp(S(vec2(vP.x+off.x*1.5,uY-dp*1.15+off.y)),.002,.998)).rgb; vec3 un=texture(uS,clamp(S(vP+off*.6),.002,.998)).rgb;
  float k=smoothstep(0.,42.,dp); vec3 body=mix(cW*.92,cW*.22,smoothstep(0.,40.,dp)); vec3 c=mix(un*mix(vec3(1.),cW*1.6,.6),body,.60+.34*k);
@@ -1471,6 +1478,7 @@ void main(){ float ys=uY+W(vP.x), dp=vP.y-ys; if(dp<-1.) discard; float td=textu
  c+=cGlow*uCave*(.10+.3*pow(texture(uN,vP*.008+uT*.01).b,5.))*exp(-dp*.012);
  float fo=smoothstep(3.2,.4,dp)+smoothstep(-13.,-1.,td)*smoothstep(26.,0.,dp)*(.35+n*1.4); c=mix(c,mix(vec3(1.),cSky,.25),clamp(fo,0.,1.)*.16); c=mix(c,cSky*.82,.30*exp(-dp*.075)*(.8+n*.5)); c=mix(c,cSky,smoothstep(2.2,.5,dp)*.38);
  if(uLava>.5){ vec2 p=vec2(vP.x*.0062,dp*.017-uT*.002); float a1=texture(uN,p+vec2(uT*.006,0.)).r, a2=texture(uN,p*2.3-vec2(uT*.009,uT*.004)).g, cr=abs(a1*.6+a2*.4-.5); float hot=smoothstep(.13,.0,cr)*(.75+.25*sin(uT*1.4+vP.x*.02)); hot=max(hot,smoothstep(7.,0.,dp)*.85); vec3 crust=mix(vec3(.10,.03,.03),vec3(.34,.07,.03),a2); c=mix(crust,mix(vec3(.95,.22,.03),vec3(1.,.82,.32),hot),smoothstep(.12,.7,hot)); c+=vec3(1.,.32,.05)*exp(-dp*.05)*.28; c*=mix(1.,.6,smoothstep(0.,90.,dp)); }
+ if(ic>0.){ float f1=texture(uN,vP*vec2(.006,.011)).r,f2=texture(uN,vP*vec2(.021,.034)).g,ck=smoothstep(.022,.0,abs(f1-.5))+.6*smoothstep(.03,.0,abs(f2-.52)); vec3 cold=uLava>.5?mix(vec3(.13,.10,.11),vec3(.30,.25,.25),f2):mix(mix(vec3(.70,.88,.97),cSky,.25),vec3(.30,.55,.72),smoothstep(0.,70.,dp)*.75)*(.90+.22*f2); cold+=ck*(uLava>.5?vec3(.7,.16,.03):vec3(.30))*exp(-dp*.03); cold=mix(cold,uLava>.5?vec3(.42,.36,.35):vec3(.97,.99,1.),smoothstep(5.,1.,dp)*.9); c=mix(c,cold,ic*(uLava>.5?.96:.86)); }
  float a=smoothstep(-1.,.6,dp); o=vec4(c*a,a); }`;
 const FS_FALL = `#version 300 es
 precision highp float; in vec2 vP,vQ; out vec4 o; uniform sampler2D uN; uniform vec3 cW,cSun; uniform float uT,uSeed,uH;
@@ -1697,7 +1705,7 @@ function drawFrame(G, dw, dh) {
   const wet = w.water.filter(q => q.x1 > x0 - 60 && q.x0 < x1 + 60 && q.y < y1 + 20);
   if (wet.length) { gl.bindFramebuffer(gl.READ_FRAMEBUFFER, S.f); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, C.f); gl.blitFramebuffer(0, 0, RW, RH, 0, 0, RW, RH, gl.COLOR_BUFFER_BIT, gl.NEAREST); g.to(S);
     RIP.fill(0); G.ripples.slice(-8).forEach((r, i) => RIP.set([r.x, t - r.t, r.a, 0], i * 4)); for (let i = G.ripples.length; i < 8; i++) RIP[i * 4 + 1] = 99;
-    for (const q of wet) { g.use('water', { uV: view, uR: [Math.max(q.x0 - 60, x0), q.y - 16, Math.min(q.x1 + 60, x1) - Math.max(q.x0 - 60, x0), Math.max(20, y1 - q.y + 16)], uS: C.tex, uN: G.noise, uD: sc.sdf, uB: sc.B, cW: P.water, cSun: P.sunCol, cSky: P.skyLow, cGlow: P.glow, uY: q.y, uT: t, uCave: w.def.cave ? 1 : 0, uLava: w.lava ? 1 : 0, uRp: RIP }); g.quad(); } }
+    for (const q of wet) { g.use('water', { uV: view, uR: [Math.max(q.x0 - 60, x0), q.y - 16, Math.min(q.x1 + 60, x1) - Math.max(q.x0 - 60, x0), Math.max(20, y1 - q.y + 16)], uS: C.tex, uN: G.noise, uD: sc.sdf, uB: sc.B, cW: P.water, cSun: P.sunCol, cSky: P.skyLow, cGlow: P.glow, uY: q.y, uT: t, uCave: w.def.cave ? 1 : 0, uLava: w.lava ? 1 : 0, uFz: q.ice ? [q.at == null ? 9 : t - q.at, q.cx ?? (q.x0 + q.x1) / 2] : [-1, 0], uRp: RIP }); g.quad(); } }
   g.begin(view, G.atlas, P.fog);
   for (const o of sc.over) if (vis(o)) plant(o, 0, 0, gs, gl2, A1, 0, 0);
   G.drawFx(g, sc, t);
@@ -2157,24 +2165,27 @@ const ITEMS = {
   eye: { name: 'Hawk eye', tip: 'See where this shot will finish', c: ['#ffd84a', '#c77a00'], art: '<path d="M2.500 16S8 7 16 7s13.500 9 13.500 9S24 25 16 25 2.500 16 2.500 16z" fill="#fff"/><circle cx="16" cy="16" r="6" fill="#1b8f7a"/><circle cx="16" cy="16" r="3" fill="#10231d"/><circle cx="18.200" cy="13.800" r="1.500" fill="#fff"/>' },
   sticky: { name: 'Sticky ball', tip: 'It stops dead where it lands', c: ['#9be34d', '#2c8a2f'], art: '<path d="M4 20c0-4 4-4 6-6s3-7 6-7 4 5 6 7 6 2 6 6c0 3-2 3-2 6h-3c0-2-3-2-3 0v2h-4v-3c0-2-3-2-3 0v1H9c0-3-5-3-5-6z" fill="#e2ffb0"/><circle cx="16" cy="13.500" r="6" fill="#fff"/><circle cx="14.300" cy="12" r="1" fill="#c6d2cc"/><circle cx="17.800" cy="12.600" r="1" fill="#c6d2cc"/><circle cx="16" cy="15.600" r="1" fill="#c6d2cc"/>' },
   magnet: { name: 'Magnet', tip: 'The cup pulls the ball in', c: ['#ff7aa8', '#a30f48'], art: '<path d="M6 7v9a10 10 0 0 0 20 0V7h-6.500v9a3.500 3.500 0 0 1-7 0V7z" fill="#fff"/><path d="M6 7h6.500v5H6zM19.500 7H26v5h-6.500z" fill="#ffe15a"/><path d="M9.200 1.500v3M22.800 1.500v3" stroke="#ffe15a" stroke-width="2.400" stroke-linecap="round"/>' },
+  jump: { name: 'Double jump', tip: 'Press swing again in mid-air to jump', c: ['#7ff0c8', '#0b8f7c'], art: '<path d="M4 27c3-9 6-9 8 0" fill="none" stroke="#fff" stroke-width="2.600" stroke-linecap="round" stroke-dasharray=".5 5"/><path d="M12 27c2-13 5-19 9-19" fill="none" stroke="#fff" stroke-width="2.600" stroke-linecap="round" stroke-dasharray=".5 5"/><circle cx="23" cy="8" r="5.500" fill="#fff"/><path d="M12 25l5-6h-3v-5h-4v5H7z" fill="#ffe15a"/>' },
+  frost: { name: 'Freeze ball', tip: 'Turns water to ice, and you can play off it', c: ['#c8f3ff', '#2a86c8'], art: '<g fill="none" stroke="#fff" stroke-width="2.600" stroke-linecap="round"><path d="M16 3v26M4.700 9.500l22.600 13M27.300 9.500l-22.600 13"/><path d="M12.500 5.500L16 9l3.500-3.500M12.500 26.500L16 23l3.500 3.500M5 14.200l4.800-1.300-1.300-4.800M27 17.800l-4.800 1.300 1.300 4.800M27 14.200l-4.800-1.300 1.300-4.800M5 17.800l4.800 1.300-1.300 4.800" stroke-width="2"/></g>' },
   mull: { name: 'Mulligan', tip: 'Your last shot never happened', c: ['#c99bff', '#5a22b8'], art: '<path d="M9 12.500h9.500a6 6 0 0 1 0 12H11" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/><path d="M3 12.500l9-8v16z" fill="#ffe15a"/>' },
 };
+const FLYING = ['spin', 'power', 'sticky', 'jump', 'frost']; // no use for a putt
 const icon = (k) => `<svg viewBox="0 0 32 32" style="stroke:none">${ITEMS[k].art}</svg>`, tint = (k) => `--p:${ITEMS[k].c[0]};--q:${ITEMS[k].c[1]}`;
-function winItem(bag = store.items) { if (!itemsOn()) return null; const ks = Object.keys(ITEMS), k = ks[Math.floor(Math.random() * ks.length)]; bag[k] = Math.min(9, (bag[k] || 0) + 1); return k; }
+function winItem(bag = store.items) { if (!itemsOn()) return null; const ks = Object.keys(ITEMS).filter(k => k !== 'frost' || G.w && G.w.water.length || Math.random() < .3), k = ks[Math.floor(Math.random() * ks.length)]; bag[k] = Math.min(9, (bag[k] || 0) + 1); return k; }
 function renderItems() {
   drawMeter.bw = 0; renderClub(); const box = $('#items'), show = G.mode === 'aim' && !isCpu() && !G.dip; box.hidden = !show || G.sheet !== 'items'; $('#spin').hidden = !(show && G.armed.spin && !putting() && !G.sheet && !G.rf); if (box.hidden) return;
-  const html = Object.keys(ITEMS).filter(k => store.items[k] > 0 && !(putting() && ['spin', 'power', 'sticky'].includes(k))).map(k => `<button class="${G.armed[k] ? 'on' : ''}" data-k="${k}" aria-pressed="${!!G.armed[k]}"><i class="pu" style="${tint(k)}">${icon(k)}<b>${store.items[k]}</b></i><span>${ITEMS[k].name}</span></button>`).join('') || '<p>No power-ups for this shot. Birdies win you more.</p>'; if (box.innerHTML !== html) box.innerHTML = html;
+  const html = Object.keys(ITEMS).filter(k => store.items[k] > 0 && !(putting() && FLYING.includes(k))).map(k => `<button class="${G.armed[k] ? 'on' : ''}" data-k="${k}" aria-pressed="${!!G.armed[k]}"><i class="pu" style="${tint(k)}">${icon(k)}<b>${store.items[k]}</b></i><span>${ITEMS[k].name}</span></button>`).join('') || '<p>No power-ups for this shot. Birdies win you more.</p>'; if (box.innerHTML !== html) box.innerHTML = html;
 }
 function armItem(k) {
   if (k === 'mull') { if (!G.prev) { toast('Play a shot first'); return; } store.items.mull--; const p = G.prev; G.prev = null; Object.assign(G.ball, { x: p.x, y: p.y, m: p.m, rest: true, sink: 0 }); G.strokes = p.s; G.spot = { x: p.x, y: p.y, m: p.m }; saveSpot(); address(); G.dip = 1; Object.assign(G.cam, camGoal()); toast('Mulligan'); save(); return; }
   G.armed[k] = !G.armed[k]; if (k === 'spin') setSpin(0); fitBall(); if (G.armed[k]) toast(`${ITEMS[k].name}: ${ITEMS[k].tip.charAt(0).toLowerCase() + ITEMS[k].tip.slice(1)}`); hud();
 }
 // put whatever is switched on into the ball itself, so the preview and the shot agree
-function fitBall() { const b = G.ball, A = G.armed, p = putting(); b.boost = A.power && !p ? 1.2 : 1; b.spinS = A.spin && !p ? G.spinV : 0; b.sticky = !!(A.sticky && !p); b.magnet = !!A.magnet; }
-function spendItems(putt) { if (G.ev && G.ev.p && Object.keys(G.armed).some(k => G.armed[k])) evStat('u'); for (const k in G.armed) if (G.armed[k] && !(putt && ['spin', 'power', 'sticky'].includes(k))) { store.items[k] = Math.max(0, store.items[k] - 1); } G.armed = {}; $('#sknob').style.left = '50%'; $('#slab').textContent = 'No spin'; G.spinV = 0; save(); }
+function fitBall() { const b = G.ball, A = G.armed, p = putting(); b.boost = A.power && !p ? 1.2 : 1; b.spinS = A.spin && !p ? G.spinV : 0; b.sticky = !!(A.sticky && !p); b.magnet = !!A.magnet; b.frost = !!(A.frost && !p); b.jump = A.jump && !p && !isCpu() ? 1 : 0; }
+function spendItems(putt) { if (G.ev && G.ev.p && Object.keys(G.armed).some(k => G.armed[k])) evStat('u'); for (const k in G.armed) if (G.armed[k] && !(putt && FLYING.includes(k))) { store.items[k] = Math.max(0, store.items[k] - 1); } G.armed = {}; $('#sknob').style.left = '50%'; $('#slab').textContent = 'No spin'; G.spinV = 0; save(); }
 function setSpin(v) { G.spinV = Math.abs(v) < .06 ? 0 : clamp(v, -1, 1); $('#sknob').style.left = 50 + G.spinV * 42 + '%'; const p = Math.round(Math.abs(G.spinV) * 100); $('#slab').textContent = p ? `Kick ${G.spinV < 0 ? 'left' : 'right'} ${p}%` : 'No spin'; fitBall(); }
 // the whole flight, stepped exactly as the real ball will be
-function fullPath(a) { const b = G.ball, key = [a.ang, a.power, b.x, b.boost, b.spinS, b.sticky, b.magnet, b.pow, b.rec, b.club, G.w.live || G.w.geysers.length ? Math.floor(G.t * 8) : 0].join(), T0 = G.t + .2 + a.power * .08; if (G.fkey === key) return G.fpath; G.fkey = key; const q = skilled(newBall(b.x, b.y), b), P = []; Object.assign(q, { m: b.m, boost: b.boost, spinS: b.spinS, sticky: b.sticky, magnet: b.magnet }); hitBall(G.w, q, a.ang, a.power, a.putt); let lx = q.x, ly = q.y; for (let i = 0; i < 2600 && !q.rest; i++) { const s = (q.air > 0 ? AIR : GROUND) / 240; q.ev.length = 0; stepBall(G.w, q, s, T0 + i / 120); if (!q.rest) stepBall(G.w, q, s, T0 + i / 120); if (Math.hypot(q.x - lx, q.y - ly) > 17) { P.push([lx = q.x, ly = q.y]); } } P.push([q.x, q.y]); return G.fpath = P; }
+function fullPath(a) { const b = G.ball, key = [a.ang, a.power, b.x, b.boost, b.spinS, b.sticky, b.magnet, b.frost, b.pow, b.rec, b.club, G.w.live || G.w.geysers.length ? Math.floor(G.t * 8) : 0].join(), T0 = G.t + .2 + a.power * .08; if (G.fkey === key) return G.fpath; G.fkey = key; const q = skilled(newBall(b.x, b.y), b), P = []; Object.assign(q, { m: b.m, boost: b.boost, spinS: b.spinS, sticky: b.sticky, magnet: b.magnet, frost: b.frost }); hitBall(G.w, q, a.ang, a.power, a.putt); let lx = q.x, ly = q.y; for (let i = 0; i < 2600 && !q.rest; i++) { const s = (q.air > 0 ? AIR : GROUND) / 240; q.ev.length = 0; stepBall(G.w, q, s, T0 + i / 120); if (!q.rest) stepBall(G.w, q, s, T0 + i / 120); if (Math.hypot(q.x - lx, q.y - ly) > 17) { P.push([lx = q.x, ly = q.y]); } } P.push([q.x, q.y]); return G.fpath = P; }
 
 // ---------- playing against the computer ----------
 const RIVALS = ['', 'Weekend hacker', 'Club golfer', 'Single figures', 'Scratch player', 'Tour pro'];
@@ -2242,23 +2253,32 @@ const foeGiftSay = () => G.foeGift ? `. ${foe()} won a power-up: ${ITEMS[G.foeGi
 function toastItem(k, text) { toast(text); $('#toast').insertAdjacentHTML('afterbegin', `<i class="pu" style="${tint(k)}">${icon(k)}</i>`); }
 // Is one of them worth using here? Each is tried out on this very shot, several times over with his usual errors, and only kept if it
 // gains more than it costs to give up. P.use is the answer: which one, and the shot to play with it
-const WORTH = { power: 150, sticky: 60, spin: 65, magnet: 45 }, SPREAD = [[0, 0], [.7, -.5], [-.7, .5], [.4, .8], [-.4, -.8]];
+const WORTH = { power: 150, sticky: 60, spin: 65, magnet: 45, jump: 95, frost: 40 }, SPREAD = [[0, 0], [.7, -.5], [-.7, .5], [.4, .8], [-.4, -.8]];
 function* itemThink(P) {
   P.use = null; if (!itemsOn() || !G.vs) return; const bag = foeBag(), has = (k) => bag[k] > 0, w = G.w, L = P.L, r = Math.random; if (!Object.values(bag).some(n => n > 0) || !P.best) return;
   if (P.putt) { const D = Math.abs(P.b.x - w.cup.x) / 11; if (has('magnet') && D > 2.2 && D < 14 && r() < .75) P.use = { k: 'magnet', mod: { magnet: true } }; else if (has('eye') && D > 4.5 && r() < .6) P.use = { k: 'eye', mod: {} }; return; }
   const val = (q) => q.holed ? -300 : judge(P, q), shot = (a, p, mod) => val(tryShot(w, P.b, a, clamp(p, .04, 1), false, P.t0, mod)), B = P.best; let base = 0, wet = 0;
   for (const [i, j] of SPREAD) { const v = shot(B.ang + i * L.a, B.power * (1 + j * L.p), {}); base += v / SPREAD.length; if (v > P.from + 60) wet++; yield; }
   const list = []; if (has('power') && B.power > .84 && base > 420) list.push(['power', 30, () => ({ boost: 1.2 }), .5, () => .74 + .26 * r()]); if (has('sticky') && base > 55) list.push(['sticky', 36, () => ({ sticky: true }), .7, () => B.power * (.72 + .42 * r())]); if (has('spin') && base > 55) list.push(['spin', 34, () => ({ spinS: (r() < .5 ? -1 : 1) * (.3 + .7 * r()) }), .5, () => B.power * (.78 + .36 * r())]); if (has('magnet') && base < 170) list.push(['magnet', 16, () => ({ magnet: true }), .16, () => B.power * (.93 + .14 * r())]);
+  if (has('jump') && base > 110) list.push(['jump', 34, () => ({ tj: .3 + 1.4 * r() }), .5, () => B.power * (.70 + .5 * r())]);
+  if (has('frost') && base > 55 && w.water.some(q => !q.ice && (wet || q.x1 > Math.min(P.b.x, w.cup.x) && q.x0 < Math.max(P.b.x, w.cup.x)))) list.push(['frost', 34, () => ({ frost: true }), .5, () => B.power * (.72 + .42 * r())]);
   const H = G.pl[1]; let top = 1 + .4 * (H.used || 0); for (const [k, n, mk, da, pw] of list) { let b = null; for (let i = 0; i < n; i++) { const mod = mk(), a = i ? B.ang + (r() - .5) * da : B.ang, p = i ? clamp(pw(), .04, 1) : B.power, v = shot(a, p, mod); if (!b || v < b.v) b = { v, a, p, mod }; yield; }
     let m = 0; for (const [i, j] of SPREAD) { m += shot(b.a + i * L.a, b.p * (1 + j * L.p), b.mod) / SPREAD.length; yield; } const gain = (base - m) / WORTH[k]; if (gain > top && m < P.from - 60 && (k === 'power' || wet > 1 || m < 300)) { top = gain; P.use = { k, mod: b.mod, ang: b.a, power: b.p }; } }
   if (!P.use && has('eye') && (wet && r() < .8 || P.from < 1100 && base > 90 && r() < .4)) P.use = { k: 'eye', mod: {} }; }
 function foeUse(P) { // switch it on, and say so
-  const u = P.use; if (!u) return; if (u.ang != null) P.best = { ...P.best, ang: u.ang, power: u.power }; if (u.k === 'eye') { const L = P.L; P.L = { ...L, a: L.a * .3, p: L.p * .3, putt: L.putt * .35 }; } G.armed = { [u.k]: true }; G.spinV = u.mod.spinS || 0; fitBall(); toastItem(u.k, `${foe()} uses ${ITEMS[u.k].name}`); Snd.play('ready'); }
+  const u = P.use; if (!u) return; if (u.ang != null) P.best = { ...P.best, ang: u.ang, power: u.power }; if (u.k === 'eye') { const L = P.L; P.L = { ...L, a: L.a * .3, p: L.p * .3, putt: L.putt * .35 }; } G.armed = { [u.k]: true }; G.spinV = u.mod.spinS || 0; fitBall(); G.ball.tj = u.mod.tj || 0; toastItem(u.k, `${foe()} uses ${ITEMS[u.k].name}`); Snd.play('ready'); }
 function foeSpend() { const bag = foeBag(); for (const k in G.armed) if (G.armed[k]) G.pl[1].used = (G.pl[1].used || 0) + 1, bag[k] = Math.max(0, (bag[k] || 0) - 1); G.armed = {}; G.spinV = 0; }
 // a shot he would rather forget: in the water, going nowhere, or a short putt missed
 function foeMull() {
   const p = G.pl[1].was, b = G.ball; if (!p || !itemsOn() || !(foeBag().mull > 0)) return false; const now = b.lost ? 1e9 : wayAt(G.w, b.x, b.y), c = G.w.cup, gap = Math.abs(p.x - c.x), left = Math.abs(b.x - c.x); if (!(b.lost || (b.putt ? gap < 50 && left > 8 || left > Math.max(40, gap * .8) : now > p.way - 80 && p.way > 200))) return false;
   foeBag().mull--; G.pl[1].was = null; Object.assign(b, { x: p.x, y: p.y, m: p.m, rest: true, lost: null, holed: false, sink: 0, lip: 0 }); G.strokes = p.s; G.spot = { x: p.x, y: p.y, m: p.m }; G.linger = 0; G.lipped = false; G.plan = G.shot = null; address(); G.dip = 1; Object.assign(G.cam, camGoal()); toastItem('mull', `${foe()} uses Mulligan`); Snd.play('ready'); save(); return true; }
+
+// ---------- the double jump and the freeze ball: what they look and sound like ----------
+function doubleJump() { const b = G.ball; if (!G.canJump || (G.playT || 0) < .18) return; b.jump = 0; jumpBall(G.w, b); G.slow = 0; rumble(.6); }
+function jumpBurst(x, y) { G.shocks.push({ x, y, t: G.t, a: .5 }); if (G.shocks.length > 3) G.shocks.shift(); Snd.tone(420, { to: 1180, d: .22, v: .16, type: 'triangle', a: .004, rev: .4 }); Snd.puff(1500, .8, .16, 'bandpass', .22); part({ x, y, max: .22, size: 90, grow: .8, s: 'glow', c: [.5, 1, .8], a: .9, add: 1 });
+  for (let i = 0; i < 22; i++) { const a = Math.PI * (.12 + .76 * Math.random()), v = 90 + Math.random() * 210; part({ x, y: y + 4, vx: Math.cos(a) * v, vy: Math.sin(a) * v * .8, drag: 3, max: .3 + Math.random() * .3, size: 4 + Math.random() * 6, s: 'spark', c: [.55, 1, .82], add: 1 }); } if (!calm) G.punch = Math.max(G.punch || 0, .02); }
+function iceBurst(x, y) { const L = G.w.lava, c = L ? [.55, .45, .42] : [.82, .95, 1]; if (L) Snd.play('sizzle'); [1760, 2350, 3130, 4180].forEach((f, i) => Snd.tone(f, { at: Snd.ctx ? Snd.ctx.currentTime + i * .035 : 0, d: .5, v: .05, rev: .7 })); Snd.puff(3800, .7, .10, 'highpass', .45); toast(L ? 'The lava sets solid' : 'Frozen solid');
+  for (let i = 0; i < 34; i++) { const s = Math.random() < .5 ? -1 : 1, v = 60 + Math.random() * 420; part({ x: x + s * Math.random() * 20, y: y - 2, vx: s * v, vy: -20 - Math.random() * 90, g: 160, drag: 1.6, max: .5 + Math.random() * .6, size: 3 + Math.random() * 6, s: Math.random() < .6 ? 'spark' : 'mist', c, add: L ? 0 : .8, a: .8 }); } part({ x, y, max: .35, size: 150, grow: .7, s: 'glow', c, a: .7, add: .8 }); }
 
 // ---------- the bag: thirteen clubs and a putter, and a laser rangefinder ----------
 // how far a club carries from this lie, on the flat, hit flat out
@@ -2276,7 +2296,7 @@ function sheet(k) { G.sheet = G.sheet === k ? '' : k; renderClub(); renderItems(
 function renderClub() {
   const e = $('#kit'), aim = G.mode === 'aim' && !G.dip && G.ball && G.w, me_ = aim && !isCpu(), putt = aim && putting(), foe_ = aim && isCpu() && G.shot && (putt || G.ball.club != null); e.hidden = !me_ && !foe_; if (!me_ || G.meter) G.sheet = ''; e.classList.toggle('foe', !!foe_); e.classList.toggle('busy', !!G.meter); $('#bag').hidden = G.sheet !== 'bag' || putt; if (e.hidden) return;
   const c = CLUBS[(me_ ? G.club : G.ball.club) ?? 0], weak_ = !putt && liePower(G.ball, c) < .97, html = putt ? '<svg viewBox="0 0 32 32"><path d="M20 3v20"/><path d="M8 22h13v5H10z" fill="currentColor" stroke="none"/></svg><span><b>Putter</b></span>' : `${clubIcon(c)}<span><b>${c.name.replace('Pitching', 'Pitch').replace(' wedge', '')}${c.i > 8 ? ' wedge' : ''}</b><em class="${weak_ ? 'lo' : ''}">${clubCarry(c)} m</em></span>`, B = $('#cnow'); if (renderClub.h !== html) { renderClub.h = html; B.innerHTML = html; } B.disabled = putt || !me_; B.classList.toggle('on', G.sheet === 'bag'); $('#rfb').classList.toggle('on', !!G.rf && !G.rf.drop); { const D = $('#dropb'), d = G.rf && G.rf.drop; D.hidden = !(d || canDrop() && !G.rf); D.textContent = d ? 'Cancel' : 'Drop'; };
-  { const K = Object.keys(ITEMS).filter(k => store.items[k] > 0 && !(putt && ['spin', 'power', 'sticky'].includes(k))), A = K.filter(k => G.armed[k]), n = K.reduce((a, k) => a + store.items[k], 0), P = $('#pub'), h = A.length ? A.slice(0, 2).map(k => `<i class="pu" style="${tint(k)}">${icon(k)}</i>`).join('') : `<svg viewBox="0 0 32 32"><path d="M18 3L7 18h8l-2 11 12-16h-8z" fill="currentColor" stroke="none"/></svg><b>${n}</b>`; if (P._h !== h) { P._h = h; P.innerHTML = h; } P.classList.toggle('on', G.sheet === 'items'); P.classList.toggle('none', !n); P.hidden = !itemsOn(); }
+  { const K = Object.keys(ITEMS).filter(k => store.items[k] > 0 && !(putt && FLYING.includes(k))), A = K.filter(k => G.armed[k]), n = K.reduce((a, k) => a + store.items[k], 0), P = $('#pub'), h = A.length ? A.slice(0, 2).map(k => `<i class="pu" style="${tint(k)}">${icon(k)}</i>`).join('') : `<svg viewBox="0 0 32 32"><path d="M18 3L7 18h8l-2 11 12-16h-8z" fill="currentColor" stroke="none"/></svg><b>${n}</b>`; if (P._h !== h) { P._h = h; P.innerHTML = h; } P.classList.toggle('on', G.sheet === 'items'); P.classList.toggle('none', !n); P.hidden = !itemsOn(); }
   if (!$('#bag').hidden) { const h = CLUBS.map(q => `<button data-i="${q.i}" class="${q.i === c.i ? 'on' : ''}" aria-label="${q.name}"><b>${q.s}</b><span>${clubCarry(q)} m</span><small>${deg(q.max)}°</small></button>`).join('') + '<p>Longest carry from here, and steepest loft</p>'; if (renderClub.b !== h) { renderClub.b = h; $('#bag').innerHTML = h; } }
 }
 // the part of the circle this club cannot reach
@@ -2290,7 +2310,7 @@ function rfCast(x, y, c, s) { // the first thing along a line of sight: land, ro
   const w = G.w; let d = 1e9, what = ''; const at = (t, k) => { if (t > 1 && t < d) { d = t; what = k; } };
   for (const q of w.ballSet.S) { const z = c * q.dy - s * q.dx; if (Math.abs(z) < 1e-9) continue; const ex = q.ax - x, ey = q.ay - y, t = (ex * q.dy - ey * q.dx) / z, u = (ex * s - ey * c) / z; if (u >= -.001 && u <= 1.001) at(t, RFN[q.m] || 'Ground'); }
   for (const b of w.boulders) { const ex = b.x - x, ey = b.y - y, m = ex * c + ey * s, h = b.r * b.r - (ex * ex + ey * ey - m * m); if (h > 0) at(m - Math.sqrt(h), 'Rock'); }
-  if (s > 0) for (const q of w.water) { const t = (q.y - y) / s, X = x + c * t; if (X > q.x0 && X < q.x1) at(t, w.lava ? 'Lava' : 'Water'); }
+  if (s > 0) for (const q of w.water) if (!q.ice) { const t = (q.y - y) / s, X = x + c * t; if (X > q.x0 && X < q.x1) at(t, w.lava ? 'Lava' : 'Water'); }
   if (Math.abs(c) > .02) { const t = (w.cup.x - x) / c, Y = y + s * t; if (Y > w.cup.y - 110 && Y < w.cup.y + 3) at(t - .5, 'Flag'); }
   const X = x + c * d; return d < 1e8 && X > -40 && X < w.W + 40 ? { d, what } : null;
 }
@@ -2327,7 +2347,7 @@ const canDrop = () => G.mode === 'aim' && !isCpu() && !!G.aim && !G.meter && !G.
 const wayFor = (x, y) => wayAt(G.w, x, y - BALL_R);
 function dropCheck(x, y, y0 = -1e9) { // can a ball be placed here? why: what is wrong with it
   const w = G.w, R = G.rf, s = surfaceAt(w, x, y0), at = { x, y: s.y, m: s.m, why: '' }; if (s.y > 1e8 || x < 30 || x > w.W - 30 || inPit(w, x, 14)) { at.why = 'No ground there'; if (s.y > 1e8) at.y = y; return at; }
-  if (w.water.some(q => x > q.x0 && x < q.x1 && s.y > q.y - 3)) at.why = w.lava ? 'In the lava' : 'In the water'; else if (wayFor(x, s.y) > 1e8) at.why = 'Out of bounds'; else if (wayFor(x, s.y) < R.from - 6) at.why = 'Nearer the hole';
+  if (w.water.some(q => !q.ice && x > q.x0 && x < q.x1 && s.y > q.y - 3)) at.why = w.lava ? 'In the lava' : 'In the water'; else if (wayFor(x, s.y) > 1e8) at.why = 'Out of bounds'; else if (wayFor(x, s.y) < R.from - 6) at.why = 'Nearer the hole';
   else if (Math.abs(s.nx) > .5) at.why = 'Too steep'; else if ([...w.boulders, ...w.pads, ...w.geysers].some(q => Math.abs(q.x - x) < (q.r || 40) + 12 && Math.abs(q.y - s.y) < 160) || touch(w.ballSet, x - 20, s.y - 24, 7) || touch(w.ballSet, x + 20, s.y - 24, 7)) at.why = 'No room to swing'; return at; }
 function dropOn() {
   if (!canDrop()) return; const b = G.ball; if (G.setup < .75) G.setup = 1; G.scout = null; G.sheet = ''; const R = G.rf = { drop: true, t: G.t, from: wayFor(b.x, b.y + BALL_R), x: b.x, y: b.y }; let best = null;
@@ -2981,7 +3001,7 @@ function back_(menu) {
 function primary() {
   Snd.start(); if (!$('#vsx').hidden) { $('#vsx').dispatchEvent(new Event('pointerdown')); return; } if (navScope()) { press_(); return; } if (G.paused || G.busy) return;
   if (G.meter) { tapMeter(); return; } if (isCpu() && ['aim', 'play', 'walk', 'swing'].includes(G.mode)) { G.ff = true; return; }
-  if (G.mode === 'intro') skipIntro(); else if (G.mode === 'done') { if (G.doneT > .5) { G.doneT = 99; G.dip = 0; } } else if (G.mode === 'play') { if (G.ball.rest && !G.ball.holed && G.linger > .15) G.linger = 99; } else if (G.mode === 'walk') { if (G.walk && G.walk.swap == null) skipWalk(); } else if (G.mode === 'aim') { if (G.rf) rfDone(); else startMeter(); } }
+  if (G.mode === 'intro') skipIntro(); else if (G.mode === 'done') { if (G.doneT > .5) { G.doneT = 99; G.dip = 0; } } else if (G.mode === 'play') { if (G.canJump) doubleJump(); else if (G.ball.rest && !G.ball.holed && G.linger > .15) G.linger = 99; } else if (G.mode === 'walk') { if (G.walk && G.walk.swap == null) skipWalk(); } else if (G.mode === 'aim') { if (G.rf) rfDone(); else startMeter(); } }
 const mine = () => G.mode === 'aim' && !G.paused && !G.busy && !isCpu() && !G.meter && !navScope() && !!G.aim;
 // push the needle towards a side; pushing past the steepest this club can do carries it over to the other side
 function nudge(dx, dy, k) { const a = G.aim; if (a.putt) { if (dx) turnDial(dx * 99, 0); return; } const right = Math.cos(a.ang) >= 0, m = CLUBS[G.club].max; let L = right ? -a.ang : a.ang > 0 ? a.ang - Math.PI : a.ang + Math.PI; // L: loft above level, whichever way he faces
@@ -3089,7 +3109,7 @@ const baseVH = () => { const a = view.w / view.h; return clamp(1190 / a, 560, 10
 const frame = () => new Promise(r => requestAnimationFrame(r));
 async function loadHole(i, resume) {
   G.mode = 'load'; G.busy = true; hud(); const old = G.scene; await frame(); await frame();
-  freeScene(G.g, old); G.hole = i; G.rageNew = false; bossHole(i); const def = G.ev ? await evHole(i) : G.endless ? await endlessHole(i) : HOLES[i % HOLES.length]; def.wx = G.mode === 'load' && G.toTitle ? Math.sign(windFor(3)) * Math.min(60, Math.abs(windFor(3))) : windFor((store.round && (store.round.endless ? store.round.endless.base : store.round.salt) || 1) + i * 13); def.wx = trimWind(def, def.wx); def.wet = WET[COND.weather] || 0; const w = buildWorld(def); await frame(); G.scene = buildScene(G.g, w); RES.wait = 1.5; RES.sum = RES.n = RES.before = 0; G.w = w; G.strokes = 0; G.parts.length = G.ripples.length = G.trail.length = 0; G.marks = []; G.react = G.show = null; G.drama = 0; shotHide(); Crowd.cheer = Crowd.claps = 0; seatCrowd(); G.bagT = 0;
+  freeScene(G.g, old); G.hole = i; G.rageNew = false; bossHole(i); const def = G.ev ? await evHole(i) : G.endless ? await endlessHole(i) : HOLES[i % HOLES.length]; def.wx = G.mode === 'load' && G.toTitle ? Math.sign(windFor(3)) * Math.min(60, Math.abs(windFor(3))) : windFor((store.round && (store.round.endless ? store.round.endless.base : store.round.salt) || 1) + i * 13); def.wx = trimWind(def, def.wx); def.wet = WET[COND.weather] || 0; const w = buildWorld(def); if (resume && store.round && store.round.ice) for (const n of store.round.ice) if (w.water[n]) freezeWater(w, w.water[n]); await frame(); G.scene = buildScene(G.g, w); RES.wait = 1.5; RES.sum = RES.n = RES.before = 0; G.w = w; G.strokes = 0; G.parts.length = G.ripples.length = G.trail.length = 0; G.marks = []; G.react = G.show = null; G.drama = 0; shotHide(); Crowd.cheer = Crowd.claps = 0; seatCrowd(); G.bagT = 0;
   G.ball = newBall(w.tee.x, w.tee.y); G.pures = 0; if (resume) { Object.assign(G.ball, { x: resume.x, y: resume.y, m: resume.m }); G.strokes = resume.s; }
   G.spot = { x: G.ball.x, y: G.ball.y, m: G.ball.m }; G.golfer = { x: G.ball.x, y: G.ball.y, face: 1 }; G.plan = G.shot = G.prev = G.gift = G.foeGift = null; G.armed = {}; dealPlayers(w); G.walk = null; G.dip = 0; G.dir = dirFrom(w, G.ball.x, G.ball.y); address(true);
   G.cam.x = w.cup.x; G.cam.y = w.cup.y - baseVH() * .17; G.cam.vh = baseVH(); G.busy = false; $('#where').textContent = def.place;
@@ -3105,7 +3125,7 @@ function iris(to) { return new Promise(r => { const id = ++irisJob, from = G.fad
 // --- taking a shot
 const facing = (b) => canPutt(G.w, b) ? Math.sign(G.w.cup.x - b.x) || 1 : dirFrom(G.w, b.x, b.y);
 function address(first) { // take the stance over the ball, wherever it finished
-  const b = G.ball; G.react = null; G.show = null; G.dir = facing(b); G.aim = null; G.swing = null; G.pull = 0; G.walk = null; G.mode = 'aim'; Object.assign(b, { boost: 1, spinS: 0, sticky: false, magnet: false, fire: false }); digIn(); skillOn(b, G.cur); b.club = null; G.rf = null; G.rfLast = null; G.armed = {}; G.fkey = null; G.zoomP = 1; G.spinV = 0; $('#sknob').style.left = '50%'; $('#slab').textContent = 'No spin'; G.setup = first ? 1 : 0; standAt(G.dir); dialReset(); if (!first) Snd.play('ready'); hud();
+  const b = G.ball; G.react = null; G.show = null; G.dir = facing(b); G.aim = null; G.swing = null; G.pull = 0; G.walk = null; G.mode = 'aim'; Object.assign(b, { boost: 1, spinS: 0, sticky: false, magnet: false, fire: false, frost: false, iced: null, jump: 0, tj: 0 }); digIn(); skillOn(b, G.cur); b.club = null; G.rf = null; G.rfLast = null; G.armed = {}; G.fkey = null; G.zoomP = 1; G.spinV = 0; $('#sknob').style.left = '50%'; $('#slab').textContent = 'No spin'; G.setup = first ? 1 : 0; standAt(G.dir); dialReset(); if (!first) Snd.play('ready'); hud();
 }
 const groundAt = (x, y) => surfaceAt(G.w, x, y - 34).y;
 function standAt(dir) { // feet find the ground either side of him, so uneven lies look right
@@ -3114,7 +3134,7 @@ function standAt(dir) { // feet find the ground either side of him, so uneven li
   let best = 1e9; for (const d of [-31, -26, -40, 38]) { const X = x + d * dir * FS, Y = groundAt(X, base), e = Math.abs(Y - base); if (e < best - 3) { best = e; r.bagX = X; r.bagY = Y; } }
 }
 // --- between shots: cut to black and pick him up walking in, or simply let him stroll over if it's close
-function clearRun(x, y, dir, max) { let d = 0, Y = y; while (d < max) { const n = groundAt(x - dir * (d + 5), Y); if (Math.abs(n - Y) > 5.5 || G.w.water.some(q => x - dir * (d + 5) > q.x0 - 6 && x - dir * (d + 5) < q.x1 + 6 && n > q.y - 2)) break; Y = n; d += 5; } return d; }
+function clearRun(x, y, dir, max) { let d = 0, Y = y; while (d < max) { const n = groundAt(x - dir * (d + 5), Y); if (Math.abs(n - Y) > 5.5 || G.w.water.some(q => !q.ice && x - dir * (d + 5) > q.x0 - 6 && x - dir * (d + 5) < q.x1 + 6 && n > q.y - 2)) break; Y = n; d += 5; } return d; }
 const PICKUP = 11; // nobody plays on past this many: they pick up, and lose the hole unless the other one gets there too
 function nextShot() {
   const was = G.mode; if (G.mode === 'play' && G.strokes >= PICKUP && !(G.vs && G.pl[G.cur].done) && !(G.ev && (G.ev.shots || G.ev.type === 'clock'))) { toast(isCpu() ? `${foe()} picks up at ${PICKUP} shots` : `${PICKUP} shots. You pick up`); const l = G.cur, r = store.round, o = G.vs && G.pl[1 - l].done && (l ? r.scores : r.cpu.scores)[G.hole]; finishFor(PICKUP); if (G.ev && G.ev.p) { r.up_ = { h: G.hole, l: o === PICKUP ? 2 : l }; save(); } if (allDone()) { G.mode = 'done'; G.show = null; G.doneLen = 1.8; G.doneT = 0; hud(); return; } }
@@ -3149,7 +3169,7 @@ function strike() {
   const s = G.swing, b = G.ball; s.hit = true; if (!isCpu()) { rumble(s.putt ? .25 : .35 + s.p * .5); waver(s); } G.spot = { x: b.x, y: b.y, m: b.m }; const m = b.m, hot = b.boost > 1 && !s.putt; if (!isCpu()) { G.prev = { x: b.x, y: b.y, m: b.m, s: G.strokes }; if (G.pl) G.pl[0].prev = G.prev; fitBall(); spendItems(s.putt); } else { if (G.pl) G.pl[1].was = { x: b.x, y: b.y, m: b.m, s: G.strokes, way: wayAt(G.w, b.x, b.y) }; foeSpend(); } b.fire = hot; b.pin = !s.putt && Math.random() < .2 ? 1 : 0; hitBall(G.w, b, s.ang, s.p, s.putt); G.strokes++; saveSpot(); Snd.play(s.putt ? 'putt' : 'drive', .35 + s.p * .65); if (!s.putt) impact(b.x, b.y, (.3 + s.p * .7) * (hot ? 1.35 : 1), s.ang); if (hot) { G.burns = 0; powerBlast(b.x, b.y, 1, s.ang); for (let i = 0; i < 0; i++) { const q = s.ang + (Math.random() - .5) * 2.6, v = 60 + Math.random() * 420; part({ x: b.x, y: b.y, vx: Math.cos(q) * v, vy: Math.sin(q) * v, g: -120, drag: 4, max: .35 + Math.random() * .6, size: 16 + Math.random() * 30, s: 'glow', c: [1, .28 + Math.random() * .36, .05], add: .5 }); } } G.trail.length = 0;
   if (!s.putt) for (let i = 0; i < 10 + s.p * 16; i++) spray(b.x, b.y + 4, s.ang + (Math.random() - .5) * 1.4, 60 + Math.random() * 260 * s.p, m);  shotStart(s.putt); G.near = false; G.mode = 'play'; G.linger = 0; G.playT = 0; hud();
 }
-function saveSpot() { const r = store.round; if (!r) return; r.hole = G.hole; r.s = G.strokes; if (G.vs) { r.x = null; save(); return; } r.x = Math.round(G.spot.x * 10) / 10; r.y = G.spot.y; r.m = G.spot.m; save(); }
+function saveSpot() { const r = store.round; if (!r) return; r.hole = G.hole; r.s = G.strokes; r.ice = G.w.water.map((q, i) => q.ice ? i : -1).filter(i => i >= 0); if (G.vs) { r.x = null; save(); return; } r.x = Math.round(G.spot.x * 10) / 10; r.y = G.spot.y; r.m = G.spot.m; save(); }
 
 // --- impact: a beat of stillness, a shock ring that bends the picture, a kick of the camera
 const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -3211,6 +3231,8 @@ function ballEvent(e) {
   if (e.k === 'splash' || e.k === 'out') { if (isCpu()) G.pl[1].wet = (G.pl[1].wet || 0) + 1; shotRest(); react('slump'); if (Crowd.on) Snd.crowd('ooh', .6); }
   if (e.k === 'splash') { splash(e.x, e.y, e.v); G.strokes++; if (!isCpu()) { evStat('h'); feat('water10'); } saveSpot(); G.linger = 0; if (!Shot.on) toast(G.w.lava ? 'In the lava, one stroke added' : 'In the water, one stroke added'); hud(); }
   else if (e.k === 'out') { G.strokes++; if (!isCpu()) { evStat('h'); feat('out10'); } saveSpot(); G.linger = 0; if (e.pit) Snd.play('step', 1, 's'); if (!Shot.on) toast(e.pit ? 'Down the pit, one stroke added' : 'Out of bounds, one stroke added'); hud(); }
+  else if (e.k === 'freeze') { freezeWater(G.w, e.q); e.q.at = G.t; e.q.cx = e.x; iceBurst(e.x, e.q.y); saveSpot(); }
+  else if (e.k === 'jump') jumpBurst(e.x, e.y);
   else if (e.k === 'sink') { Snd.play('cup'); G.sunk = G.t; }
   else if (e.k === 'pin') { Snd.play('pin'); G.pinT = G.t; toast('Off the flagstick'); }
   else if (e.k === 'rest') { shotRest(); const m = Math.hypot(G.w.cup.x - G.ball.x, G.w.cup.y - G.ball.y); if (G.ball.putt && m < 46 && !G.ball.lost) { react('agony'); Snd.crowd('ooh', Crowd.on ? .9 : .3); G.near = true; } if (G.ball.putt && !G.ball.lost && !isCpu()) { const past = (G.ball.x - G.w.cup.x) * (G.ball.x - Shot.x) > 0; toast(`${mt(m / 11)} m ${past ? 'past' : 'short'}`); } }
@@ -3343,6 +3365,7 @@ function update(dt) {
   if (G.slow > 0) { G.slow -= dt; dt *= .34; } if (G.w && G.mode !== 'load') drama(dt); G.t += dt; if (!G.w || G.mode === 'load') return; if (G.boom && (G.boom.a *= Math.exp(-(G.freeze > 0 ? .8 : 3.4) * dt)) < .01) G.boom = null; if (G.freeze > 0) { G.freeze -= dt; moveCam(dt * .3); return; } acc = Math.min(acc + dt, .06); while (acc >= STEP * 2) { sim(STEP * 2); acc -= STEP * 2; } if (G.settle > 0) G.settle -= dt;
   for (const p of G.parts) { p.life += dt; p.vy += p.g * dt; const d = Math.exp(-p.drag * dt); p.vx *= d; p.vy *= d; p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.vr * dt; } G.parts = G.parts.filter(p => p.life < p.max);
   { const k = [G.mode, G.cur, G.dip > 0, G.mode === 'aim' && !!G.aim].join(); if (k !== G.hudKey) { G.hudKey = k; hud(); } } // whatever changed, the buttons always follow
+  { const b = G.ball, j = G.mode === 'play' && !isCpu() && b.jump > 0 && !b.rest && !b.sink; if (j !== !!G.canJump) { G.canJump = j; document.body.dataset.jump = j ? 1 : ''; if (j) $('#knob').textContent = 'Jump'; } }
   G.w.now = G.t; stepMeter(dt); stepWeather(dt); cpuTick(dt); evTick(dt); voiceTick(); danceTick(); rfTick(dt); bossTick(dt); showStep(dt); shotStep(); const P = G.scene.P, b = G.ball; G.lights = [{ x: G.golfer.x, y: G.golfer.y - 40, r: 190, c: mix3(P.sunCol, P.glow, .4), i: .12, pri: 900 }]; if (b.fire) G.lights.push({ x: b.x, y: b.y, r: 260, c: [1, .5, .15], i: 1, pri: 900 });
   moveCam(dt); let nr = 0; for (const f of G.w.falls) nr = Math.max(nr, 1 - Math.abs(G.cam.x - f.x) / 900); for (const q of G.w.water) nr = Math.max(nr, .4 * (1 - Math.max(0, q.x0 - G.cam.x, G.cam.x - q.x1) / 500)); Snd.near = clamp(nr); Snd.tick(G.w.def.cave);
 }
@@ -3381,7 +3404,7 @@ function bindInput() {
   // once the meter is running, a touch anywhere at all is the next tap
   let eat = -1e9; st.addEventListener('pointerdown', (e) => { if (!G.meter || G.paused) return; if (drag && drag.began && G.meter.st === 'up' && G.meter.t < .3) { endMeter(); return; } e.stopPropagation(); e.preventDefault(); eat = performance.now(); tapMeter(); }, true); st.addEventListener('click', (e) => { if (performance.now() - eat < 700) { e.stopPropagation(); e.preventDefault(); } }, true);
   st.addEventListener('pointerdown', (e) => {
-    Snd.start(); if (e.target.closest('button,.panel')) return; if (G.mode === 'intro') { skipIntro(); return; } if (G.mode === 'done' && G.doneT > .5) { G.doneT = 99; G.dip = 0; return; } if (G.mode === 'play' && G.ball.rest && !G.ball.holed && G.linger > .15) { G.linger = 99; return; } if (isCpu()) G.ff = true; const p = local(e), swing = onPad(p) && !isCpu();
+    Snd.start(); if (e.target.closest('button,.panel')) return; if (G.canJump && onPad(local(e))) { doubleJump(); return; } if (G.mode === 'intro') { skipIntro(); return; } if (G.mode === 'done' && G.doneT > .5) { G.doneT = 99; G.dip = 0; return; } if (G.mode === 'play' && G.ball.rest && !G.ball.holed && G.linger > .15) { G.linger = 99; return; } if (isCpu()) G.ff = true; const p = local(e), swing = onPad(p) && !isCpu();
     if (G.mode === 'aim' && !drag && !pinch && onBar(e)) { drag = { id: e.pointerId, plan: 1 }; setPlan(barAt(e)); try { st.setPointerCapture(e.pointerId); } catch (_) { } return; }
     if (G.sheet) { sheet(G.sheet); if (!swing) return; }
     if (G.rf) { if (swing) { rfDone(); return; } fingers.set(e.pointerId, p); if (fingers.size > 1) { G.rf.p = null; drag = null; return; } drag = { id: e.pointerId, rf: 1 }; rfDown(p); try { st.setPointerCapture(e.pointerId); } catch (_) { } return; }

@@ -2,14 +2,14 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Fernlight Golf</title>
+<title>Parallel</title>
 <meta name="description" content="A side-scrolling golf game: eleven courses, 44 rivals, clubs, power-ups and a rangefinder. Play it in landscape on your phone.">
-<meta property="og:type" content="website"><meta property="og:title" content="Fernlight Golf"><meta property="og:description" content="Eleven courses, 44 rivals and one very hard putt. Play it in landscape on your phone.">
+<meta property="og:type" content="website"><meta property="og:title" content="Parallel"><meta property="og:description" content="Eleven courses, 44 rivals and one very hard putt. Play it in landscape on your phone.">
 <meta property="og:url" content="https://dannyfm96.github.io/golf/"><meta property="og:image" content="https://dannyfm96.github.io/golf/preview.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="apple-touch-icon.png">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Fernlight">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Parallel">
 <meta name="theme-color" content="#041315">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <style>
@@ -78,10 +78,10 @@ body[data-cpu="1"] #swing{opacity:0!important}body[data-jump="1"] #swing{opacity
 <div id="banner"><h2></h2><p></p></div>
 <style>
 #title{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;gap:10px;padding:calc(16px + var(--st)) calc(24px + var(--sr)) calc(16px + var(--sb)) calc(max(24px,calc(var(--w)*5)) + var(--sl));background:linear-gradient(90deg,rgba(3,18,20,.78),rgba(3,18,20,.3) 46%,transparent 68%)}
-#title h1{font-size:clamp(46px,min(calc(var(--w)*11),calc(var(--h)*18)),104px);text-shadow:0 0 44px rgba(216,255,143,.5)}#title p{color:#dcefe0;font-size:19px;max-width:25em;text-shadow:0 1px 10px rgba(2,14,16,.8)}
+#title h1 b{font-weight:400;-webkit-text-stroke:.05em currentColor;margin-right:.03em}#title h1{font-size:clamp(46px,min(calc(var(--w)*11),calc(var(--h)*18)),104px);text-shadow:0 0 44px rgba(216,255,143,.5)}#title p{color:#dcefe0;font-size:19px;max-width:25em;text-shadow:0 1px 10px rgba(2,14,16,.8)}
 .row{display:flex;flex-wrap:wrap;gap:12px;margin-top:14px}#title .row{margin-top:0}#title .row:first-of-type{margin-top:8px;align-items:center}#tcareer{min-width:150px}#tlevel{font-size:17px;text-shadow:0 1px 8px rgba(2,14,16,.9)}
 </style>
-<div id="title" class="panel" hidden><h1>Fernlight</h1><p>Eleven courses, forty-four rivals. Mind the logs.</p><div class="stack"><button class="btn main" id="tcareer">Career</button><span id="tlevel" hidden></span><button class="btn" id="play">Play</button><button class="btn" id="dress">Your golfer</button><button class="btn" id="osets">Settings</button></div></div>
+<div id="title" class="panel" hidden><h1 aria-label="Parallel"><b>Par</b>allel</h1><p>Eleven courses, forty-four rivals. Mind the logs.</p><div class="stack"><button class="btn main" id="tcareer">Career</button><span id="tlevel" hidden></span><button class="btn" id="play">Play</button><button class="btn" id="dress">Your golfer</button><button class="btn" id="osets">Settings</button></div></div>
 <style>
 .stack{display:grid;justify-items:start;gap:8px;margin-top:8px}#stage .stack .btn{min-width:178px;min-height:44px;font-size:17px;padding:0 22px}#stage #tcareer{min-width:250px;min-height:64px;font-size:27px;border-radius:32px}#tlevel{margin:-2px 0 4px 6px}.short #title p{display:none}
 #pmenu,#opts{position:absolute;inset:0;display:grid;place-items:center;align-content:center;gap:clamp(9px,calc(var(--h)*3),20px);text-align:center;padding:calc(10px + var(--st)) calc(20px + var(--sr)) calc(10px + var(--sb)) calc(20px + var(--sl));background:rgba(3,18,20,.80)}#pmenu[hidden],#opts[hidden]{display:none}#pmenu h2,#opts h2{font-size:34px}#opts{background:rgba(3,18,20,.93)}

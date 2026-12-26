@@ -27,7 +27,7 @@ body{color:var(--ink);font:17px/1.4 "Alegreya Sans",system-ui,sans-serif;-webkit
 #c{position:absolute;inset:0;width:100%;height:100%;display:block}
 h1,h2,.d{font-family:Marcellus,Georgia,serif;font-weight:400;line-height:1.05;text-wrap:balance}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;touch-action:manipulation}
-@media (min-width:1500px) and (min-height:800px){#title,#help,#cond,#rivals,#menu,#card,#career,#event{zoom:1.35}}button.kf,input.kf{outline:3px solid var(--gold)!important;outline-offset:3px}#glist .kf,#clist .kf,#evs .kf,#holes .kf,#bag .kf,#items .kf{outline-offset:-3px}#help{position:absolute;inset:0;display:grid;padding:14px calc(24px + var(--sr)) 14px calc(24px + var(--sl));overflow:auto;z-index:9;background:#04181a;align-content:center;justify-items:center;gap:12px}#help[hidden]{display:none}#hlist{display:grid;grid-template-columns:1fr 1fr;gap:2px 34px;width:min(860px,100%);margin:0}#hlist div{display:flex;gap:14px;padding:4px 0;border-bottom:1px solid rgba(243,251,239,.12);font-size:17px;line-height:1.25}#hlist dt{flex:0 0 8.2em;color:var(--dim)}#hlist dd{margin:0;font-weight:700}#htabs .btn{min-height:40px;padding:0 18px}.short #hlist div{font-size:16px;padding:2px 0}.short #help{gap:7px}.short #help h2{display:none}@media (hover:hover) and (pointer:fine){button:hover{filter:brightness(1.12)}}button:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+@media (min-width:1500px) and (min-height:800px){#title,#help,#cond,#rivals,#menu,#card,#career,#event{zoom:1.35}}button.kf,input.kf{outline:3px solid var(--gold)!important;outline-offset:3px}#glist .kf,#clist .kf,#evs .kf,#holes .kf,#bag .kf,#items .kf{outline-offset:-3px}#coach{position:absolute;inset:0;z-index:8;overflow:hidden;cursor:pointer}#coach[hidden]{display:none}#stage:has(#coach:not([hidden])) #tip{visibility:hidden}#coach>i{position:absolute;border-radius:18px;box-shadow:0 0 0 3px var(--gold),0 0 26px 6px rgba(255,211,122,.55),0 0 0 9999px rgba(2,12,14,.72);transition:left .32s cubic-bezier(.3,1.2,.5,1),top .32s cubic-bezier(.3,1.2,.5,1),width .32s,height .32s}#coach>div{position:absolute;display:flex;align-items:center;gap:16px;max-width:min(580px,calc(100% - 28px));width:max-content;padding:10px 10px 10px 20px;border-radius:18px;background:#fbfaf2;color:#14241f;box-shadow:0 8px 30px rgba(2,14,16,.5)}#coach>div::after{content:'';position:absolute;left:var(--ax,50%);bottom:-9px;margin-left:-9px;border:9px solid transparent;border-top:10px solid #fbfaf2;border-bottom:0}#coach p{font-size:20px;line-height:1.2;font-weight:700;margin:0;text-wrap:balance}#coach .btn{min-height:44px;flex:none}#coach .in{animation:coach .34s cubic-bezier(.2,1.4,.4,1) both}@keyframes coach{0%{opacity:0;transform:translateY(8px) scale(.94)}}#help{position:absolute;inset:0;display:grid;padding:14px calc(24px + var(--sr)) 14px calc(24px + var(--sl));overflow:auto;z-index:9;background:#04181a;align-content:center;justify-items:center;gap:12px}#help[hidden]{display:none}#hlist{display:grid;grid-template-columns:1fr 1fr;gap:2px 34px;width:min(860px,100%);margin:0}#hlist div{display:flex;gap:14px;padding:4px 0;border-bottom:1px solid rgba(243,251,239,.12);font-size:17px;line-height:1.25}#hlist dt{flex:0 0 8.2em;color:var(--dim)}#hlist dd{margin:0;font-weight:700}#htabs .btn{min-height:40px;padding:0 18px}.short #hlist div{font-size:16px;padding:2px 0}.short #help{gap:7px}.short #help h2{display:none}@media (hover:hover) and (pointer:fine){button:hover{filter:brightness(1.12)}}button:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
 .btn{font-size:18px;min-height:48px;padding:0 26px;border-radius:24px;background:rgba(4,24,26,.62);box-shadow:inset 0 0 0 1px rgba(243,251,239,.28)}
 .btn.main{background:var(--gold);color:#1d1502;box-shadow:0 0 34px rgba(255,211,122,.42);font-weight:700}
 .btn:active{transform:scale(.97)}
@@ -172,6 +172,7 @@ body[data-cpu="1"] #swing{opacity:0!important}
 @keyframes vl{from{transform:translateX(-105%)}}@keyframes vr{from{transform:translateX(105%)}}@keyframes vm{0%,34%{opacity:0;transform:translate(-50%,-50%) scale(4) rotate(-20deg)}58%{opacity:1;transform:translate(-50%,-50%) scale(.85) rotate(-4deg)}}#vsx.go #vsa{animation:vl .5s cubic-bezier(.15,.9,.25,1) both}#vsx.go #vsb{animation:vr .5s cubic-bezier(.15,.9,.25,1) both}#vsx.go #vsm{animation:vm .8s both}#vsx.go img{animation:grow .6s .3s both}#vsx.go b,#vsx.go small{animation:up .4s .5s both}.narrow #vsx b{font-size:25px}
 @media (prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
 </style>
+<div id="coach" role="dialog" aria-label="How to play" hidden><i></i><div><p aria-live="polite"></p><button class="btn main">Next</button></div></div>
 <div id="help" class="panel" hidden><h2>Controls</h2><div class="row seg" id="htabs"></div><dl id="hlist"></dl><button class="btn main" id="hback">Done</button></div>
 <div id="vsx" class="panel" hidden><div id="vsa"></div><div id="vsb"></div><div id="vsm">v</div><div id="vsk"></div></div>
 <canvas id="fx" hidden></canvas>
@@ -2444,7 +2445,7 @@ function evBegin(i) { const e = G.ev; if (!e.list && !e.shots && (e.kind === 'r'
 function driveGoals(e) { let D = 0; const w = G.w; for (let a = .3; a < 1.05; a += .06) { const b = newBall(w.tee.x, w.tee.y); hitBall(w, b, -a, 1); for (let i = 0; i < 5200 && !b.rest; i++) { b.ev.length = 0; stepBall(w, b, 1 / 240, i / 240); } if (!b.lost) D = Math.max(D, (b.x - w.tee.x) / 11); } e.goal = [.75, .9 + e.t * .004, .985 + e.t * .008].map(k => Math.round(D * k)); }
 const clockGoals = (pars, t) => { const p = pars.reduce((a, b) => a + b, 0); return [19 - t * .3, 14 - t * .25, 10.5 - t * .2].map(k => Math.round(p * k)); };
 function evPlace() { G.react = null; G.show = null; shotHide(); const e = G.ev, s = e.spots[Math.min(e.k, e.spots.length - 1)]; G.ball = newBall(s.x, s.y - BALL_R); G.ball.m = s.m; G.spot = { x: s.x, y: s.y - BALL_R, m: s.m }; G.strokes = 0; G.pures = 0; G.walk = null; G.golfer = { x: s.x, y: s.y, face: 1 }; G.lenKey = null; G.trail.length = 0; G.sunk = 0; address(true); }
-function evTick(dt) { const e = G.ev; if (!e || G.paused) return; if (e.type === 'clock' && ['aim', 'swing', 'play', 'walk'].includes(G.mode)) { e.time += dt; const s = Math.floor(e.time); if (s !== e.sec) { e.sec = s; $('#vs').innerHTML = evChips(); } } }
+function evTick(dt) { const e = G.ev; if (!e || G.paused || Coach.on) return; if (e.type === 'clock' && ['aim', 'swing', 'play', 'walk'].includes(G.mode)) { e.time += dt; const s = Math.floor(e.time); if (s !== e.sec) { e.sec = s; $('#vs').innerHTML = evChips(); } } }
 function evNote(txt, ok) { const e = G.ev; e.last = txt; toast(txt); Snd.play(ok ? 'ready' : 'ui'); }
 function evRest() { // a ball has stopped in a shot challenge
   const e = G.ev, b = G.ball, w = G.w, far = (p) => Math.hypot(p.x - b.x, p.y - b.y) / 11, next = () => evNext(); G.linger = 0;
@@ -2762,7 +2763,7 @@ function conceded() {
 const Ctl = { dev: matchMedia('(pointer:coarse)').matches ? 'touch' : 'mouse', keys: new Set(), cur: null, at: null, scope: null, was: [], pad: null, hold: {}, ps: false };
 document.body.dataset.dev = Ctl.dev;
 function setDev(d) { if (Ctl.dev === d) return; Ctl.dev = d; document.body.dataset.dev = d; if (d === 'touch' || d === 'mouse') mark_(null); if (G.w && G.mode !== 'load') hud(); }
-const shown = (e) => !!e && !e.hidden && e.offsetParent !== null, PANELS = ['#help', '#cond', '#courses', '#rivals', '#gf', '#menu', '#card', '#evres', '#event', '#career', '#title'];
+const shown = (e) => !!e && !e.hidden && e.offsetParent !== null, PANELS = ['#help', '#cond', '#courses', '#rivals', '#gf', '#menu', '#card', '#evres', '#event', '#career', '#title', '#coach'];
 function navScope() { if (!$('#loading').hidden) return null; for (const p of PANELS) if (shown($(p))) return $(p); return G.sheet ? $(G.sheet === 'bag' ? '#bag' : '#items') : null; }
 const middle = (e) => { const r = e.getBoundingClientRect(), p = local({ clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 }); return { x: p.x, y: p.y, w: (view.rot ? r.height : r.width) / 2, h: (view.rot ? r.width : r.height) / 2 }; };
 const choices = (s) => [...s.querySelectorAll('button,input')].filter(e => !e.disabled && shown(e) && e.getBoundingClientRect().width > 2);
@@ -2780,7 +2781,7 @@ function flip(d) { // the shoulder buttons turn pages
   const s = navScope(); if (!s) return; const go = (b) => { if (b && shown(b) && !b.disabled) b.click(); }; if (s.id === 'gf') { const L = [...s.querySelectorAll('#gtabs button')], i = L.findIndex(b => b.matches('.on,.sel') || b.getAttribute('aria-selected') === 'true' || b.dataset.tab === Gf.tab); go(L[(i + d + L.length) % L.length]); } else if (s.id === 'career') go($(d < 0 ? '#tprev' : '#tnext2')); else if (s.id === 'menu') go($(d < 0 ? '#n0' : '#n1')); else step_(d, 0); }
 function back_(menu) {
   if (!$('#vsx').hidden) { $('#vsx').dispatchEvent(new Event('pointerdown')); return; } const s = navScope(), id = s && s.id;
-  if (id === 'help') closeHelp(); else if (id === 'cond') closeCond(); else if (id === 'gf') closeGolfer(); else if (id === 'courses') s.hidden = true; else if (id === 'rivals') openRivals(false); else if (id === 'menu') closeMenu(); else if (['career', 'event', 'evres'].includes(id)) evEscape(); else if (id === 'bag' || id === 'items') sheet(G.sheet); else if (id) return;
+  if (id === 'coach') coachNext(); else if (id === 'help') closeHelp(); else if (id === 'cond') closeCond(); else if (id === 'gf') closeGolfer(); else if (id === 'courses') s.hidden = true; else if (id === 'rivals') openRivals(false); else if (id === 'menu') closeMenu(); else if (['career', 'event', 'evres'].includes(id)) evEscape(); else if (id === 'bag' || id === 'items') sheet(G.sheet); else if (id) return;
   else if (G.meter) { if (G.meter.st !== 'down') endMeter(); } else if (G.rf) rfOff(); else if (menu) openMenu(); else if (G.scout) lookBack(); }
 // the one button that does the obvious thing
 function primary() {
@@ -2846,6 +2847,20 @@ function closeHelp() { $('#help').hidden = true; G.paused = !!Ctl.helpWas; prev 
 function tipFor(putt) { const t = store.taps || 0, n = PADN(); if (Ctl.dev === 'keys') return putt ? 'Space to start the putt, Space again to set the power' : t < 2 ? 'R lasers the flag, then Q and E change club. H shows every control' : 'Arrows aim. Space to start, Space for power, then Space on the line';
   if (Ctl.dev === 'pad') return putt ? `${n.a} to start the putt, ${n.a} again to set the power` : t < 2 ? `${n.x} lasers the flag, then ${n.l} and ${n.r} change club` : `Left stick aims. ${n.a} to start, ${n.a} for power, then ${n.a} on the line`;
   const tap = Ctl.dev === 'mouse' ? 'click' : 'tap', T = tap[0].toUpperCase() + tap.slice(1); return putt ? `Two ${tap}s to putt: start, then set the power` : t < 2 ? 'Laser the flag with the rangefinder, then pick a club that reaches' : `Drag the circle to aim. ${T} it, ${tap} for power, then ${tap} on the line`; }
+
+// ---------- three pointers on a new player's first hole, then never again ----------
+const Coach = { on: false, i: 0, wait: 0 };
+const COACH = [['#rfb', () => 'Use the rangefinder to dial in your distance'], ['#cnow', () => `${{ mouse: 'Click here', touch: 'Tap here', keys: 'Press Q or E', pad: `Press ${PADN().l} or ${PADN().r}` }[Ctl.dev]} to pick the right club!`], ['#pub', () => 'Power-ups can be found here']];
+if (store.taps > 2 || store.career && Object.keys(store.career.done || {}).length) store.coach = 1; // already knows the ropes
+function coachTick(dt) {
+  if (store.coach) return; if (Coach.on) { coachPlace(); return; }
+  const ready = G.mode === 'aim' && !isCpu() && !putting() && !G.meter && !G.rf && !G.sheet && !G.dip && !G.busy && !navScope() && !$('#kit').hidden && !$('#banner').classList.contains('on') && $('#vsx').hidden; Coach.wait = ready ? Coach.wait + dt : 0; if (Coach.wait < .7) return;
+  Coach.on = true; Coach.i = 0; lookBack(); $('#coach').hidden = false; coachShow(); }
+function coachShow() { $('#coach p').textContent = COACH[Coach.i][1](); $('#coach button').textContent = Coach.i < 2 ? 'Next' : 'Play'; coachPlace(); const c = $('#coach>div'); c.classList.remove('in'); void c.offsetWidth; c.classList.add('in'); }
+function coachPlace() { // ring round the button, words just above it
+  const m = middle($(COACH[Coach.i][0])), r = $('#coach>i'), c = $('#coach>div'), pad = 6, W = c.offsetWidth, x = clamp(m.x - W / 2, 14, view.w - W - 14); Object.assign(r.style, { left: m.x - m.w - pad + 'px', top: m.y - m.h - pad + 'px', width: (m.w + pad) * 2 + 'px', height: (m.h + pad) * 2 + 'px' }); Object.assign(c.style, { left: x + 'px', top: m.y - m.h - pad - 16 - c.offsetHeight + 'px' }); c.style.setProperty('--ax', clamp(m.x - x, 24, W - 24) + 'px'); }
+function coachNext() { if (!Coach.on) return; Snd.start(); Snd.play('ui'); if (++Coach.i < COACH.length) { coachShow(); return; } Coach.on = false; $('#coach').hidden = true; store.coach = 1; save(); hud(); }
+$('#coach').addEventListener('pointerdown', (e) => e.stopPropagation()); $('#coach').addEventListener('click', coachNext);
 
 // ---------- the game ----------
 store.items ||= { spin: 1, power: 1 }; 
@@ -3133,7 +3148,7 @@ function draw() { const c = G.cam, sx = c.x, sy = c.y, sv = c.vh, q = (G.t - (G.
 function loop(now) {
   requestAnimationFrame(loop); if (window.__manual) return; const raw = (now - prev) / 1000, dt = clamp(raw, .001, .05); prev = now; if (!G.scene) return; controls(raw); if (G.busy) return; if (G.paused) return;
   if (Start.t >= 0 && (Start.t += Math.min(raw, 1)) > 6) startOk(); if ((G.moreT = (G.moreT || 0) + raw) > .3) { G.moreT = 0; const a = !!G.g.got(G.g.jobs.A), b = !!G.g.got(G.g.jobs.B); if (Start.t < 0 || Start.t > 1) G.g.more(); if (a && !G.gotA || b && !G.gotB) { G.gotA = a; G.gotB = b; dressed(); if (a && Crowd.on && Crowd.late != null) dressCrowd(Crowd.late); } }
-  update(dt); if (G.ff && isCpu()) for (let i = 0; i < 2; i++) update(dt); draw();
+  coachTick(dt); update(dt); if (G.ff && isCpu()) for (let i = 0; i < 2; i++) update(dt); draw();
   pace(raw);
 }
 

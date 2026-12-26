@@ -426,18 +426,35 @@ function smoothPath(pts, closed) {
   return out;
 }
 
+// A strip of land with water on both sides has to be able to hold a long shot: narrow ones reach further out into the
+// water, and the far bank turns up, so a ball that lands on the near half stays on it instead of running through
+const NARROW = 62 * 11;
+function strips(d) { const Q = [...(d.water || [])].sort((a, b) => a[0] - b[0]), out = []; for (let i = 0; i + 1 < Q.length; i++) { const a = Q[i], b = Q[i + 1], w = b[0] - a[1]; if (w > 30 && w < NARROW) out.push([a, b, w]); } return out; }
+function cradle(d) {
+  if (d.eased) return; d.eased = 1; const g = d.ground, right = d.cup > d.tee; for (let i = 1; i < g.length; i++) if (g[i][0] < g[i - 1][0]) return; // ground that doubles back is drawn by hand
+  for (const P of d.islands || []) { const X = P.map(p => p[0]), lo = Math.min(...X), hi = Math.max(...X); if (hi - lo > 55 * 11 || !(d.water || []).some(q => q[0] < hi + 260 && q[1] > lo - 260)) continue; const m = Math.max(...P.map(p => p[1])), top = P.filter(p => p[1] > m - 34); if (top.length < 3) continue; // the same for a pillar with water at its foot
+    const x0 = Math.min(...top.map(p => p[0])), x1 = Math.max(...top.map(p => p[0])); if (x1 - x0 < 120) continue; for (const p of top) { const k = (p[0] - (x0 + x1) / 2) / ((x1 - x0) / 2); p[1] += Math.round(Math.abs(k) ** 3 * ((right ? k > 0 : k < 0) ? 24 : 12) - (1 - k * k) * 5); } }
+  const over = (x0, x1) => [...(d.islands || []), ...(d.caves || [])].some(P => Math.min(...P.map(q => q[0])) < x1 && Math.max(...P.map(q => q[0])) > x0);
+  for (const [a, b, w] of strips(d)) { const x0 = a[1], x1 = b[0]; if (over(a[0], b[1]) || (d.bridges || []).some(q => q[2] > a[0] && q[0] < b[1])) continue; const on = g.filter(p => p[0] > x0 - 40 && p[0] < x1 + 40 && p[1] > Math.max(a[2], b[2]) + 8); if (on.length < 3) continue;
+    const c = (x0 + x1) / 2, ga = a[1] - a[0], gb = b[1] - b[0], e = Math.max(0, NARROW - w) / 2, ea = Math.min(e, ga * .24, 120), eb = Math.min(e, gb * .24, 120), ma = (a[0] + a[1]) / 2, mb = (b[0] + b[1]) / 2;
+    for (const p of g) { const x = p[0]; if (x > ma && x < c) p[0] = Math.round(x < x0 ? x - ea * (x - ma) / (x0 - ma) : x - ea * (c - x) / (c - x0)); else if (x < mb && x > c) p[0] = Math.round(x > x1 ? x + eb * (mb - x) / (mb - x1) : x + eb * (x - c) / (x1 - c)); }
+    for (const k of ['pads', 'geysers', 'swings', 'wheels']) for (const q of d[k] || []) if (q[0] > x0 && q[0] < x1) q[0] = Math.round(q[0] < c ? q[0] - ea * (c - q[0]) / (c - x0) : q[0] + eb * (q[0] - c) / (x1 - c));
+    a[1] -= ea; b[0] += eb; const L = a[1], H = b[0], green = g.some(p => p[0] > L && p[0] < H && /n/.test(p[2] || '')); // now tip the edges up
+    for (const p of g) if (p[0] > L - 6 && p[0] < H + 6 && p[1] > Math.max(a[2], b[2]) + 8) { const k = (p[0] - (L + H) / 2) / ((H - L) / 2), up = Math.abs(k) ** 4, far = right ? k > 0 : k < 0; p[1] = Math.round(p[1] + up * (far ? green ? 14 : 34 : green ? 0 : 8)); } }
+}
 // bottomless pits: narrow shafts in the open ground. A ball that drops in is gone. Placed once for each hole, always in the same spot
 function digPits(d) {
   if (d.pits || d.nopit) return; d.pits = []; const R = RNG((d.seed || 1) * 91 + 7), g = d.ground; if (d.seed === 11 || !d.needPit && R() > .46) return; const want = R() < .3 || d.needPit ? 2 : 1, a0 = Math.min(d.tee, d.cup), a1 = Math.max(d.tee, d.cup), teeLeft = d.tee < d.cup;
   const hAt = (x) => { for (let i = 1; i < g.length; i++) if (g[i][0] >= x) return lerp(g[i - 1][1], g[i][1], (x - g[i - 1][0]) / Math.max(1, g[i][0] - g[i - 1][0])); return g[g.length - 1][1]; }, matAt = (x) => { let m = 'f'; for (const p of g) { if (p[0] > x) break; if (p[2]) for (const c of p[2]) if (c !== '!') m = c; } return m; };
-  const busy = (a, b) => (d.water || []).some(q => b > q[0] - 60 && a < q[1] + 60) || ['pads', 'geysers', 'wheels', 'falls', 'boulders', 'trestles'].some(k => (d[k] || []).some(q => q[0] > a - 190 && q[0] < b + 190)) || (d.swings || []).some(q => q[0] > a - 320 && q[0] < b + 320) || (d.devils || []).some(q => b > q[0] - 60 && a < q[1] + 60) || (d.winds || []).some(q => b > q[0] - 60 && a < q[1] + 60) || (d.bridges || []).some(q => b > q[0] - 60 && a < q[2] + 60) || [...(d.islands || []), ...(d.caves || [])].some(P => P.some(q => q[0] > a - 160 && q[0] < b + 160) || Math.min(...P.map(q => q[0])) < a && Math.max(...P.map(q => q[0])) > b) || d.pits.some(q => b > q[0] - 420 && a < q[1] + 420);
+  const thin = strips(d).concat([...(d.water || [])].sort((a, b) => a[0] - b[0]).map((q, i, Q) => [q, Q[i + 1]]).filter(([p, q]) => q && q[0] - p[1] < 1000)); // no shafts on land that is already hemmed in by water
+  const busy = (a, b) => (d.water || []).some(q => b > q[0] - 330 && a < q[1] + 330) || ['pads', 'geysers', 'wheels', 'falls', 'boulders', 'trestles'].some(k => (d[k] || []).some(q => q[0] > a - 190 && q[0] < b + 190)) || (d.swings || []).some(q => q[0] > a - 320 && q[0] < b + 320) || (d.devils || []).some(q => b > q[0] - 60 && a < q[1] + 60) || (d.winds || []).some(q => b > q[0] - 60 && a < q[1] + 60) || (d.bridges || []).some(q => b > q[0] - 60 && a < q[2] + 60) || [...(d.islands || []), ...(d.caves || [])].some(P => P.some(q => q[0] > a - 160 && q[0] < b + 160) || Math.min(...P.map(q => q[0])) < a && Math.max(...P.map(q => q[0])) > b) || thin.some(([p, q]) => b > p[1] - 20 && a < q[0] + 20) || d.pits.some(q => b > q[0] - 420 && a < q[1] + 420);
   for (let n = 0; n < 60 && d.pits.length < want; n++) {
     const w = R.r(62, 104), a = Math.round(R.r(a0 + (teeLeft ? 430 : 260), a1 - (teeLeft ? 260 : 430) - w)), b = Math.round(a + w); if (!(a > a0) || b > a1 || busy(a, b)) continue; const near = g.filter(p => p[0] > a - 95 && p[0] < b + 95); let ok = true; for (let i = 1; i < g.length; i++) if (g[i][0] > a - 130 && g[i - 1][0] < b + 130 && g[i][0] <= g[i - 1][0]) ok = false; if (!ok || near.some(p => p[2] && /[ns!]/.test(p[2]))) continue;
     const ha = hAt(a), hb = hAt(b); if (Math.abs(ha - hb) > 26 || Math.abs(hAt(a - 90) - ha) > 30 || Math.abs(hAt(b + 90) - hb) > 30 || near.some(p => Math.abs(p[1] - ha) > 34)) continue; let m = matAt(a - 1), m2 = matAt(b + 16); if (!'frwi'.includes(m) || !'frwi'.includes(m2)) continue;
     const L = g.filter(p => p[0] < a - 16), Q = g.filter(p => p[0] > b + 16), r = Math.round; if (!L.length || !Q.length) continue; const H = Math.max(ha, hb); g.length = 0; g.push(...L, [a - 15, r(hAt2(L, Q, a - 15)), m], [a, r(ha), 'k!'], [a + 9, r(H - 236), 'k!'], [b - 9, r(H - 236), 'k!'], [b, r(hb), m2 + '!'], [b + 15, r(hAt2(L, Q, b + 15)), m2], ...Q); d.pits.push([a, b, r(H)]);
   } }
 const hAt2 = (L, Q, x) => { const p = L[L.length - 1], q = Q[0]; return lerp(p[1], q[1], (x - p[0]) / Math.max(1, q[0] - p[0])); }, inPit = (w, x, m = 0) => w.pits.some(q => x > q.x0 - m && x < q.x1 + m);
-function buildWorld(def) { digPits(def);
+function buildWorld(def) { cradle(def); digPits(def);
   const W = def.W, g = def.ground, h0 = g[0][1], h1 = g[g.length - 1][1];
   const low = Math.min(...g.map(p => p[1])), bottom = -(low - 620);
   // steep bush-clad banks close off both ends
@@ -691,13 +708,13 @@ function layTurf(w) {
   for (const P of new Set([...w.polys, ...w.ballPolys])) { let on = false, left = R.r(200, 480);
     P.forEach((p, i) => { const a = P[i - 1] || p, b = P[i + 1] || p; if (seen.has(p) || p.m !== 'f' && p.m !== 'r') return; seen.add(p);
       left -= Math.hypot(p.x - a.x, p.y - a.y); if (left < 0) { on = !on; left = on ? R.r(110, 230) : R.r(380, 760); }
-      const tee = Math.abs(p.x - w.tee.x) < 105 && Math.abs(p.y - w.tee.y) < 60, apron = greens.some(g => Math.abs(g.x - p.x) < 95 && Math.abs(g.y - p.y) < 30), steep = Math.abs(b.y - a.y) > Math.abs(b.x - a.x) * .62, bank = w.water.some(q => p.x > q.x0 - 62 && p.x < q.x1 + 62 && Math.abs(p.y - q.y) < 120);
+      const tee = Math.abs(p.x - w.tee.x) < 105 && Math.abs(p.y - w.tee.y) < 60, apron = greens.some(g => Math.abs(g.x - p.x) < 95 && Math.abs(g.y - p.y) < 30), steep = Math.abs(b.y - a.y) > Math.abs(b.x - a.x) * .62, on_ = right => w.water.some(q => right ? p.x < q.x0 && p.x > q.x0 - 190 && Math.abs(p.y - q.y) < 330 && w.water.some(v => v.x1 < p.x && v.x1 > q.x0 - 700) : p.x > q.x1 && p.x < q.x1 + 190 && Math.abs(p.y - q.y) < 330 && w.water.some(v => v.x0 > p.x && v.x0 < q.x1 + 700)), bank = on_(w.cup.x > w.tee.x) || w.water.some(q => p.x > q.x0 - 62 && p.x < q.x1 + 62 && Math.abs(p.y - q.y) < 120);
       p.m = !tee && !apron && (on || steep || bank) ? 'r' : 'f'; });
     tidy(P, 'r', 'f', 60); tidy(P, 'f', 'r', 110); }
   if (w.def.rough) for (const P of new Set([...w.polys, ...w.ballPolys])) for (const p of P) if (p.m === 'r') p.m = w.def.rough; // on some courses the rough is snow
   // a hole drawn without any sand gets one bunker, somewhere level
   const all = [...new Set([...w.polys, ...w.ballPolys].flat())];
-  if (!all.some(p => p.m === 's')) for (let n = 0; n < 40; n++) { const c = R.pick(w.polys.flat().filter(p => p.m === 'f' && p.x > 0 && p.x < w.W)); if (!c || Math.abs(c.x - w.tee.x) < 380 || Math.abs(c.x - w.cup.x) < 330) continue; const s = [c.x, c.y], P = all.filter(p => Math.abs(p.x - s[0]) < 104 && Math.abs(p.y - s[1]) < 60); if (P.length < 8 || P.some(p => !'frw'.includes(p.m)) || Math.max(...P.map(p => p.y)) - Math.min(...P.map(p => p.y)) > 40 || w.water.some(q => s[0] > q.x0 - 180 && s[0] < q.x1 + 180)) continue; for (const p of P) { const k = (p.x - s[0]) / 104; p.y += 25 * (1 - k * k) ** 1.3; p.m = 's'; } break; }
+  if (!all.some(p => p.m === 's')) for (let n = 0; n < 40; n++) { const c = R.pick(w.polys.flat().filter(p => p.m === 'f' && p.x > 0 && p.x < w.W)); if (!c || Math.abs(c.x - w.tee.x) < 380 || Math.abs(c.x - w.cup.x) < 330) continue; const s = [c.x, c.y], P = all.filter(p => Math.abs(p.x - s[0]) < 104 && Math.abs(p.y - s[1]) < 60); if (P.length < 8 || P.some(p => !'frw'.includes(p.m)) || Math.max(...P.map(p => p.y)) - Math.min(...P.map(p => p.y)) > 40 || w.water.some(q => s[0] > q.x0 - 180 && s[0] < q.x1 + 180) || w.water.some(q => q.x1 < s[0] && q.x1 > s[0] - 760) && w.water.some(q => q.x0 > s[0] && q.x0 < s[0] + 760)) continue; for (const p of P) { const k = (p.x - s[0]) / 104; p.y += 25 * (1 - k * k) ** 1.3; p.m = 's'; } break; }
   w.ballSet = makeSegs(w.ballPolys, w.extra); w.runSet = makeSegs(w.polys, w.extra); w.turf = true;
 }
 
@@ -3134,7 +3151,7 @@ const frame = () => new Promise(r => requestAnimationFrame(r));
 async function loadHole(i, resume) {
   G.mode = 'load'; G.busy = true; hud(); const old = G.scene; await frame(); await frame();
   freeScene(G.g, old); G.hole = i; G.rageNew = false; bossHole(i); const def = G.ev ? await evHole(i) : G.endless ? await endlessHole(i) : HOLES[i % HOLES.length]; def.wx = G.mode === 'load' && G.toTitle ? Math.sign(windFor(3)) * Math.min(60, Math.abs(windFor(3))) : windFor((store.round && (store.round.endless ? store.round.endless.base : store.round.salt) || 1) + i * 13); def.wx = trimWind(def, def.wx); def.wet = WET[COND.weather] || 0; const w = buildWorld(def); if (resume && store.round && store.round.ice) for (const n of store.round.ice) if (w.water[n]) freezeWater(w, w.water[n]); await frame(); G.scene = buildScene(G.g, w); RES.wait = 1.5; RES.sum = RES.n = RES.before = 0; G.w = w; G.strokes = 0; G.parts.length = G.ripples.length = G.trail.length = 0; G.marks = []; G.react = G.show = null; G.drama = 0; shotHide(); Crowd.cheer = Crowd.claps = 0; seatCrowd(); G.bagT = 0;
-  G.ball = newBall(w.tee.x, w.tee.y); G.pures = 0; if (resume) { Object.assign(G.ball, { x: resume.x, y: resume.y, m: resume.m }); G.strokes = resume.s; }
+  G.ball = newBall(w.tee.x, w.tee.y); G.pures = 0; if (resume) { Object.assign(G.ball, { x: resume.x, y: resume.y, m: resume.m }); const q = surfaceAt(w, resume.x, resume.y - 40); if (q.y < 1e8 && Math.abs(q.y - BALL_R - resume.y) < 60) G.ball.y = q.y - BALL_R; G.strokes = resume.s; }
   G.spot = { x: G.ball.x, y: G.ball.y, m: G.ball.m }; G.golfer = { x: G.ball.x, y: G.ball.y, face: 1 }; G.plan = G.shot = G.prev = G.gift = G.foeGift = null; G.armed = {}; dealPlayers(w); G.walk = null; G.dip = 0; G.dir = dirFrom(w, G.ball.x, G.ball.y); address(true);
   G.cam.x = w.cup.x; G.cam.y = w.cup.y - baseVH() * .17; G.cam.vh = baseVH(); G.busy = false; $('#where').textContent = def.place;
 }

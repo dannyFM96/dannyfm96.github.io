@@ -2411,7 +2411,7 @@ const arcOn = () => store.ring !== 0;
 // a place on the arc: p is the share of full power, r the distance from the middle. Just past the ball is where a late tap lands
 const arcXY = (p, r) => [-Arc.f * Math.sin(p * Math.PI) * r, Math.cos(p * Math.PI) * r];
 const arcPath = (a, b, r) => { const [x0, y0] = arcXY(a, r), [x1, y1] = arcXY(b, r); return `M${x0.toFixed(1)} ${y0.toFixed(1)}A${r} ${r} 0 ${Math.abs(b - a) > .999 ? 1 : 0} ${Arc.f > 0 === b > a ? 1 : 0} ${x1.toFixed(1)} ${y1.toFixed(1)}`; };
-const arcSpot = () => { const r = G.golfer, k = view.h / G.cam.vh, h = 66 * FS * k; return [view.w / 2 + (r.x - G.cam.x) * k, view.h / 2 + (r.y - G.cam.y) * k - h * .5, Math.round(clamp(h * .68, 56, view.h * .27)), r.face]; };
+const arcSpot = () => { const r = G.golfer, k = view.h / G.cam.vh, h = 66 * FS * k; return [view.w / 2 + (r.x - G.cam.x) * k, view.h / 2 + (r.y - G.cam.y) * k - h * .5, Math.round(clamp(h * .74, 58, view.h * .27)), r.face]; };
 function arcDraw(q) { // q is null when there is nothing to show
   const E = Arc.el ||= $('#arc'), show = !!q && arcOn(); if (Arc.on !== show) { Arc.on = show; E.toggleAttribute('hidden', !show); } if (!show) return; if (E._o !== q.o) { E._o = q.o; E.style.opacity = q.o ?? 1; }
   const S = arcSpot(), R = q.end && Arc.R ? Arc.R : S[2], f = q.end && Arc.R ? Arc.f : S[3]; Arc.x = S[0]; Arc.y = S[1]; E.style.transform = `translate3d(${Arc.x.toFixed(1)}px,${Arc.y.toFixed(1)}px,0)`;
@@ -2423,7 +2423,7 @@ function arcDraw(q) { // q is null when there is nothing to show
   const bar = (n, p, a, b) => { if (p == null) { set(n, 'visibility', 'hidden'); return; } const u = arcXY(p, R - a), v = arcXY(p, R + b); set(n, 'visibility', 'inherit'); set(n, 'd', `M${u.map(t => t.toFixed(1))}L${v.map(t => t.toFixed(1))}`); };
   bar('plan', q.plan, 7, 7); bar('mark', q.mark, 8, 8); { const h = q.plan != null && q.idle ? arcXY(q.plan, R + 9) : null; set('grab', 'visibility', h ? 'inherit' : 'hidden'); if (h) { set('grab', 'cx', h[0].toFixed(1)); set('grab', 'cy', h[1].toFixed(1)); } }
   { const h = q.cup != null ? arcXY(Math.min(1, q.cup), R - 12) : null; set('flag', 'visibility', h ? 'inherit' : 'hidden'); if (h) set('flag', 'transform', `translate(${h[0].toFixed(1)} ${h[1].toFixed(1)})`); }
-  const lp = q.lab, c = arcXY(lp, R + 17), side = Math.sin(lp * Math.PI) > .22; set('say', 'x', c[0].toFixed(1)); set('say', 'y', (c[1] + (side ? 5 : lp > .5 ? 0 : 11)).toFixed(1)); set('say', 'text-anchor', side ? f > 0 ? 'end' : 'start' : 'middle'); set('say', 'text', q.say); const hide = mk.map(([p]) => Math.abs(p - lp) * L < 17 || R < 64 && p < .97 ? 1 : 0).join(''); if (Arc.k.hide !== hide) { Arc.k.hide = hide; Arc.lab.forEach((e, i) => { e.style.opacity = hide[i] === '1' ? 0 : 1; }); }
+  const lp = q.lab, c = arcXY(lp, R + 17), side = Math.sin(lp * Math.PI) > .22; set('say', 'x', c[0].toFixed(1)); set('say', 'y', (c[1] + (side ? 5 : lp > .5 ? 0 : 11)).toFixed(1)); set('say', 'text-anchor', side ? f > 0 ? 'end' : 'start' : 'middle'); set('say', 'text', q.say); const hide = mk.map(([p]) => Math.abs(p - lp) * L < 17 || R < 58 && p < .97 ? 1 : 0).join(''); if (Arc.k.hide !== hide) { Arc.k.hide = hide; Arc.lab.forEach((e, i) => { e.style.opacity = hide[i] === '1' ? 0 : 1; }); }
   set('deg', 'x', q.putt ? 0 : f * 30); set('deg', 'y', R + 18); set('deg', 'text', q.deg);
 }
 // where a finger is along the arc, and whether it is on it at all
@@ -3098,7 +3098,7 @@ function bindVol() { let on = null; const at = (e, b) => { const m = middle(b); 
 const spent = () => Object.keys(STATS).reduce((a, k) => { for (let i = 0; i < statBase(k); i++) a += statCost(i); return a; }, 0);
 function resetStats() { const n = spent(); if (!n) return; const m = me(); m.pts += n; m.stats = {}; save(); titleCareer(); Snd.play('ready'); toast(`${n} skill ${n === 1 ? 'point' : 'points'} back to spend`); }
 // which build this is and, on the shared link, whether a newer one is out
-const VERSION = [72, '27 Dec 2026, 10:33 pm'];
+const VERSION = [73, '27 Dec 2026, 10:46 pm'];
 function showVersion() { const e = $('#ver'), say = (t) => { e.innerHTML = `Version ${VERSION[0]}, ${VERSION[1]}${t && '<br>'}${t}`; }; say(''); e.onclick = (q) => { if (q.target.tagName !== 'BUTTON') say(`Screen ${screen.width}×${screen.height}, game ${innerWidth}×${innerHeight}${view.rot ? ' turned' : ''}${Fit.kicks ? ', refitted ' + Fit.kicks : ''}`); }; if (!/\.github\.io$/.test(location.hostname)) return;
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.text() : '').then(t => { const n = parseInt(t, 10); if (!n) return; if (n <= VERSION[0]) { say('You have the latest'); return; } say(`<button id="upd">Get version ${n}</button>`); $('#upd').onclick = async () => { $('#upd').textContent = 'Updating'; save(); try { await fetch(location.pathname, { cache: 'reload' }); } catch (_) {} location.replace(location.pathname + '?v=' + n); }; }).catch(() => {}); }
 function openSettings(on) { if (on) showVersion(); G.sureReset = false; $('#title').hidden = on; $('#opts').hidden = !on; if (on) renderSettings(); else titleCareer(); enter(on ? '#opts' : '#title'); }
@@ -3501,10 +3501,10 @@ function conceded() {
 
 // ---------- by the bag, then over the ball: he waits beside his bag while a shot is planned, and only steps up when told to ----------
 const ONLINE = .015; // how close to the power line counts, as a share of the bar: about two frames either side
-RECIPES.bag = [.62, 4, (d, s, R) => { // a hand in among the clubs: steel shafts knocking together, and the bag creaking
-  rush_(d, s, 0, .22, 300, 1700, .34, t => Math.sin(Math.PI * t) ** 1.4, R); let t = .02 + R() * .03; for (let i = 0; i < 6; i++) { const k = .45 + R() * .55, p = .88 + R() * .3; rush_(d, s, t, .0016, 1800, 9000, .42 * k, die(1.3), R); ring_(d, s, t, [[1180 * p, .22, 14], [2630 * p, .34, 30], [4210 * p, .24, 24], [6350 * p, .10, 14]], .55 * k, R); thud_(d, s, t, 210 * p, .16 * k, 9, R); t += .035 + R() * .085; } }];
-RECIPES.draw = [.42, 3, (d, s, R) => { // and one of them sliding out
-  rush_(d, s, 0, .26, 900, 5200, .40, t => Math.min(1, t * 5) * (1 - t) ** 1.2 * (.6 + .4 * t), R); const t = .20 + R() * .03; rush_(d, s, t, .0018, 2000, 10000, .5, die(1.3), R); ring_(d, s, t, [[1420, .20, 16], [3050, .38, 46], [4680, .24, 34], [7100, .10, 18]], .7, R); }];
+RECIPES.bag = [.40, 4, (d, s, R) => { // a hand in among the clubs: the bag shifting, and a shaft or two just touching
+  rush_(d, s, 0, .30, 220, 1100, .50, t => Math.sin(Math.PI * t) ** 1.6, R); let t = .07 + R() * .05; for (let i = 0; i < 2; i++) { const k = i ? .5 : 1, p = .86 + R() * .2; ring_(d, s, t, [[980 * p, .20, 10], [2150 * p, .26, 18], [3400 * p, .10, 13]], .5 * k, R); thud_(d, s, t, 190 * p, .20 * k, 9, R); t += .11 + R() * .07; } }];
+RECIPES.draw = [.32, 3, (d, s, R) => { // and one of them sliding out
+  rush_(d, s, 0, .24, 600, 3000, .45, t => Math.min(1, t * 5) * (1 - t) ** 1.3, R); ring_(d, s, .17 + R() * .03, [[1150, .12, 12], [2450, .16, 22]], .4, R); }];
 
 const Side = { p: 9, from: null, at: -9, last: null }, SIDE = { drop: .20, in: .42, pull: .74, up: 1.0, end: 1.36 };
 const planning = () => G.mode === 'aim' && !isCpu() && !!G.ball && !putting(), mustAddress = () => planning() && !G.addr;
@@ -3521,7 +3521,7 @@ function stanceTick(dt) {
   const want = G.addr ? 1 : 0; G.ready ??= 0; if (G.ready < want) { const a = G.ready; G.ready = Math.min(1, a + dt / (G.meter ? .5 : .85)); for (const q of [.22, .5]) if (a < q && G.ready >= q) Snd.play('step', 1, G.ball.m); } else if (G.ready > want) G.ready = Math.max(0, G.ready - dt / .6);
   if (G.setup < DOWN || G.addr) return; if (Side.fresh) { Side.fresh = false; cutTo(SIDE.in); Side.rat = false; }
   const open = G.sheet === 'bag'; if (open && Side.p >= SIDE.end) cutTo(0); if (!(open && Side.p >= SIDE.in + .1)) Side.p = Math.min(9, Side.p + dt); else Side.p = SIDE.in + .1;
-  if (!Side.rat && Side.p >= SIDE.in - .06 && Side.p < SIDE.pull) { Side.rat = true; Snd.hit('bag', .42, { rev: .05 }); } if (!Side.drew && Side.p >= SIDE.pull) { Side.drew = true; Snd.hit('draw', .36, { rev: .06 }); }
+  if (!Side.rat && Side.p >= SIDE.in - .06 && Side.p < SIDE.pull) { Side.rat = true; Snd.hit('bag', .085); } if (!Side.drew && Side.p >= SIDE.pull) { Side.drew = true; Snd.hit('draw', .075); }
 }
 // beside the bag: one hand resting on it, the club over his shoulder. For a new club, that one goes back in, he has a rummage, and out comes the next
 function sidePose(bx, by, ground, len) {
@@ -3547,8 +3547,8 @@ function stancePose(J1, bx, by, ground, len) {
   const a = ez(u / .24), b = ez((u - .58) / .42), W = walkBody({ yaw: 70, amp: .62, ph: .06 + .52 * clamp((u - .06) / .7), ground, carry: 0, club: false, len }), w = bx < 0 ? 'L' : 'T'; W.hand = W['W' + w]; W.dir = V3.unit([-.5, -.62, .42]); W.butt = V3.add(W.hand, W.dir, -3.4); W.head = V3.add(W.hand, W.dir, len);
   const J = blendBody(blendBody(o.J, W, a), J1, b); return { J, clubA: lerp(o.clubA, 1, Math.max(a, b)), bag: o.bag, headYaw: lerp(lerp(o.headYaw, 74, a), 6 + J1.chestT * .06, b), tilt: lerp(lerp(o.tilt, 6, a), 20, b) };
 }
-// up close, so his swing can be seen
-function closeUp() { const b = G.ball, A = view.w / view.h, vh = Math.max(214, 236 / A), W = vh * A; return { x: b.x + G.dir * W * (G.dir > 0 ? .13 : .03), y: b.y - vh * .19, vh }; }
+// a little closer, so his swing can be seen, and never further out than the view he was planned from
+function closeUp() { const b = G.ball, A = view.w / view.h, vh = Math.min(Math.max(370, 300 / A), camGoal_().vh), W = vh * A; return { x: b.x + G.dir * W * (G.dir > 0 ? .13 : .03), y: b.y - vh * .19, vh }; }
 
 // a perfect one: the power on the line and the strike in the zone. A breath of slow motion and a few sparkles, nothing that changes the shot
 function twinkle(x, y, ang) { if (!calm) G.slow = Math.max(G.slow || 0, .20); part({ x, y: y - 1, max: .16, size: 40, s: 'glow', c: [1, .93, .72], a: .55, add: 1 });

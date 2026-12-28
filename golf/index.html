@@ -892,7 +892,7 @@ function shotVelocity(w, b, ang, power) {
 const SKILLS = ['pow', 'rec', 'soft', 'club', 'spk'], skilled = (q, b) => { for (const k of SKILLS) q[k] = b[k]; return q; };
 // how kindly the cup takes a shot from off the green, by how far away it was hit. Seen from the side every shot is on line, so at full kindness nearly half of all approaches would go in:
 // a chip from beside the green still drops quite often, and one from 60 metres has to be all but stopped
-const chipIn = (d) => lerp(.66, .42, clamp((d / 11 - 9) / 34));
+const chipIn = (d) => lerp(.80, .55, clamp((d / 11 - 9) / 34));
 const SINK_V = 143, LIP_V = 191, LIP_K = .78, PUTT_V = 470;
 const canPutt = (w, b) => Math.abs(b.y - w.cup.y) < 30 && (b.m === 'n' || b.m === 'f' && Math.abs(b.x - w.cup.x) < 330);
 function puttVelocity(w, b, dir, power) { const v = 16 + PUTT_V * Math.pow(power, 1.15); let tx = 1, ty = 0; if (touch(w.ballSet, b.x, b.y, BALL_R + 2)) { tx = -HIT.ny; ty = HIT.nx; } return [dir * tx * v, dir * ty * v]; }
@@ -4015,7 +4015,7 @@ function bindVol() { let on = null; const at = (e, b) => { const m = middle(b); 
 const spent = () => Object.keys(STATS).reduce((a, k) => { for (let i = 0; i < statBase(k); i++) a += statCost(i); return a; }, 0);
 function resetStats() { const n = spent(); if (!n) return; const m = me(); m.pts += n; m.stats = {}; save(); titleCareer(); Snd.play('ready'); toast(`${n} skill ${n === 1 ? 'point' : 'points'} back to spend`); }
 // which build this is and, on the shared link, whether a newer one is out
-const VERSION = [100, '28 Dec 2026, 8:55 pm'];
+const VERSION = [101, '28 Dec 2026, 9:02 pm'];
 function showVersion() { const e = $('#ver'), say = (t) => { e.innerHTML = `Version ${VERSION[0]}, ${VERSION[1]}${t && '<br>'}${t}`; }; say(''); e.onclick = (q) => { if (q.target.tagName !== 'BUTTON') say(`Screen ${screen.width}×${screen.height}, game ${innerWidth}×${innerHeight}, window ${outerHeight}${view.rot ? ' turned' : ''}${Fit.kicks ? ', refitted ' + Fit.kicks : ''}`); }; if (!/\.github\.io$/.test(location.hostname)) return;
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.text() : '').then(t => { const n = parseInt(t, 10); if (!n) return; if (n <= VERSION[0]) { say('You have the latest'); return; } say(`<button id="upd">Get version ${n}</button>`); $('#upd').onclick = async () => { $('#upd').textContent = 'Updating'; save(); try { await fetch(location.pathname, { cache: 'reload' }); } catch (_) {} location.replace(location.pathname + '?v=' + n); }; }).catch(() => {}); }
 function openSettings(on) { if (on) showVersion(); G.sureReset = false; $('#title').hidden = on; $('#opts').hidden = !on; if (on) renderSettings(); else titleCareer(); enter(on ? '#opts' : '#title'); }

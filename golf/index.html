@@ -876,7 +876,7 @@ const CLUBS = [['Driver', 'D', 33, 33, 140, 1.9, 1.9], ['3 wood', '3W', 37, 37, 
   .map(([name, s, max, def, d, lie, sand], i) => ({ i, name, s, max: max * Math.PI / 180, def: def * Math.PI / 180, d, lie, sand, kv: d * 11 * GRAV / (MAXV * MAXV), wood: i < 2 }));
 // how hard a club sends the ball at this launch angle. Its longest carry is the figure on the bag however low it is played, and half power goes half as far
 const clubV = (c, e) => { const u = e < Math.PI / 4 ? Math.min(c.def, Math.PI / 4) : Math.min(e, c.def); return MAXV * Math.sqrt(c.kv / Math.sin(2 * u)); };
-const liePower = (b, c) => 1 - Math.min(.8, (1 - MAT[b.m].pw) * (1 - (b.rec || 0)) * (c ? b.m === 's' ? c.sand : c.lie : 1)); // recovery skill gets some of the lost power back
+const liePower = (b, c) => 1 - Math.min(.8, (1 - MAT[b.m].pw) * (1 - ((b.m === 's' ? b.recS : null) ?? b.rec ?? 0)) * (c ? b.m === 's' ? c.sand : c.lie : 1)); // recovery skill gets some of the lost power back
 const loftOf = (ang) => Math.asin(clamp(-Math.sin(ang), -1, 1));
 // the strongest club that can launch this steeply from this lie
 function bestClub(b, ang) { const e = loftOf(ang); let B = CLUBS[12], v = 0; for (const c of CLUBS) if (e <= c.max + 1e-6) { const q = clubV(c, e) * liePower(b, c); if (q > v) { v = q; B = c; } } return B; }
@@ -890,7 +890,7 @@ function shotVelocity(w, b, ang, power) {
   return [vx, vy];
 }
 // on the green, or the short grass beside it, you get the putter: it only rolls, and has a much finer scale
-const SKILLS = ['pow', 'rec', 'soft', 'club', 'spk'], skilled = (q, b) => { for (const k of SKILLS) q[k] = b[k]; return q; };
+const SKILLS = ['pow', 'rec', 'recS', 'soft', 'club', 'spk'], skilled = (q, b) => { for (const k of SKILLS) q[k] = b[k]; return q; };
 // how kindly the cup takes a shot from off the green, by how far away it was hit. Seen from the side every shot is on line, so at full kindness nearly half of all approaches would go in:
 // a chip from beside the green still drops quite often, and one from 60 metres has to be all but stopped
 const chipIn = (d) => lerp(.80, .55, clamp((d / 11 - 9) / 34));
@@ -2889,7 +2889,7 @@ const viewOf = (id) => VIEWS[id] ? `url(data:image/webp;base64,${VIEWS[id]})` : 
 // ---------- choosing a course, and choosing the conditions ----------
 const Courses = { id: 'high', made: {} };
 // par for every hole of every course: how many shots a fair golfer took to reach each green over nine tries, then two putts
-const PARS = { high: '334354545544353335', amber: '544343343434354433', coast: '444333354344544433', heather: '434453434334344343', red: '343433343333335444', canopy: '333333433434344334', blossom: '334434333333445343', ice: '344334333333343433', ember: '334333433337353343', moon: '333333333334345333', gauntlet: '553463456734464448', sky: '334545455553455433', city: '334346534545347445' };
+const PARS = { high: '334354545544353335', amber: '544343343434354433', coast: '444433354344544433', heather: '434453434334344343', red: '343433343333335444', canopy: '333333433434344334', blossom: '334434333333445343', ice: '344334333333343433', ember: '334333433337353343', moon: '333333333334345333', gauntlet: '553463456734464448', sky: '334545455553455433', city: '334346534545347445' };
 HIGH.forEach((d, i) => { d.par = +PARS.high[i]; });
 // climbs that a beginner could not get up, brought down a little
 // and every climb of more than 20 metres in one go, brought down to about that (worked out with tame() in 04c)
@@ -3866,35 +3866,37 @@ async function gpuPage() {
 }
 
 // ---------- your golfer: levels and eight skills, earned and used in every mode ----------
-// Every skill runs from 0 to 15, and clothes can add a little on top. A new golfer is short and wayward. Even with everything full he still has to hit good shots:
+// Every skill runs from 0 to 15. Clothes can add a little, but nothing goes past 15. A new golfer is short and wayward. Even with everything full he still has to hit good shots:
 // the last level takes away three quarters of what a new golfer gets wrong, not all of it
 const TOP = 15, left_ = (l) => clamp(1 - l / 20, .2), LV = {
   far: (l) => .908 + .0207 * l,                 // how far a full shot goes, against the figure on the club
   stray: (l) => 3.5 * left_(l),                // degrees a shot can leave off line
   drift: (l) => .07 * left_(l),                // and how much stronger or weaker than meant
-  pace: (l) => .06 * left_(l),                 // the same for how far a putt rolls
+  pace: (l) => .15 * clamp(1 - l / TOP, 0, 1),   // the same for how far a putt rolls: 15% to begin with and nothing at all at the end
   miss: (l) => 1.15 - .034 * l,
-  // striking: a new golfer's bar is 6% quicker than the plain one and his strike zone half the size. Fully trained it is 20% slower and 20% wider than anybody used to get
-  wide: (l) => .5 + .7 * Math.min(1.1, l / TOP), zone: (l) => (.029 + .002 * l) * LV.wide(l), meter: (l) => (.94 + .0255 * l) * (.94 + .26 * Math.min(1.1, l / TOP)),
-  spin: (l) => .65 + .04 * l,                  // how much of a spin takes: two thirds of the plain figure to begin with, a quarter more than it at the end
-  stroke: (l) => .86 + .033 * l, cup: (l) => .93 + .019 * l, rec: (l) => Math.min(.9, -.2 + .049 * l), luck: (l) => .1 + .0375 * l };
+  // striking: against the plain bar and the plain perfect zone, from a zone half as wide on a bar a quarter faster to all of the zone on a bar a fifth slower, in even steps
+  wide: (l) => .5 + l / TOP / 2, zone: (l) => .029 * LV.wide(l), meter: (l) => .94 / Math.max(.6, 1.25 - .45 * l / TOP),
+  spin: (l) => .65 + .04 * l,                  // how much of a spin takes. Shown to the player as a share of what a full skill gives
+  stroke: (l) => .86 + .033 * l, cup: (l) => .93 + .019 * l, rec: (l) => Math.min(.9, -.2 + .049 * l), luck: (l) => .1 + .0375 * l,
+  // how much of its carry a 7 iron loses, in even steps, and what that makes of the lie. Every other club loses more or less than it by its own share: see CLUBS
+  rough: (l) => Math.max(.02, .30 - .18 * l / TOP), sand: (l) => Math.max(.02, .45 - .25 * l / TOP), lie: (l, m) => 1 - (1 - Math.sqrt(1 - LV[m === 's' ? 'sand' : 'rough'](l))) / ((1 - MAT[m].pw) * CLUBS[6][m === 's' ? 'sand' : 'lie']) };
 const foeFar = (l) => .925 + .021 * l; // rivals hit it about as far as you do when you reach them, and the later ones a little further
 const one = (v) => v.toFixed(1).replace('.0', '');
 const STATS = {
   pow: ['Power', (l) => `Driver carries ${Math.round(CLUBS[0].d * LV.far(l))} m`],
   acc: ['Accuracy', (l) => `Strays up to ${one(LV.stray(l))}°`],
   putt: ['Putting', (l) => `Pace out by up to ${one(LV.pace(l) * 100)}%`],
-  rec: ['Recovery', (l) => `Rough −${Math.round(100 * (1 - (1 - .20 * CLUBS[6].lie * (1 - LV.rec(l))) ** 2))}%, sand −${Math.round(100 * (1 - (1 - .26 * CLUBS[6].sand * (1 - LV.rec(l))) ** 2))}%`],
+  rec: ['Recovery', (l) => `Rough −${Math.round(100 * LV.rough(l))}%, sand −${Math.round(100 * LV.sand(l))}%`],
   strike: ['Striking', (l) => `Zone ${Math.round(LV.zone(l) / .029 * 100)}%, speed ${Math.round(94 / LV.meter(l))}%`],
   tempo: ['Control', (l) => `Power out by up to ${one(LV.drift(l) * 100)}%`],
-  spin: ['Spin', (l) => `Spin at ${Math.round(LV.spin(l) * 100)}% strength`],
+  spin: ['Spin', (l) => `Spin at ${Math.round(LV.spin(l) / LV.spin(TOP) * 100)}% strength`],
   luck: ['Luck', (l) => `Birdie power-ups: ${Math.round(LV.luck(l) * 100)}%`],
 };
-const me = () => { const m = store.me ||= { xp: 0, lvl: 1, pts: 3, stats: {}, v: 2 }; if (m.v !== 2) { for (const k in m.stats) m.stats[k] = Math.min(TOP, Math.ceil(m.stats[k] * 1.5)); m.v = 2; } if (!m.v8) { m.v8 = 1; let n = m.pts - 3; for (const k in m.stats) for (let i = 0; i < m.stats[k]; i++) n += statCost(i); if (n > 2) m.pts += m.more = Math.round(n / 3); } m.coins ??= 150 + 60 * Object.values((store.career || {}).done || {}).filter(Boolean).length + 30 * (m.lvl - 1); return m; }, statBase = (k) => me().stats[k] || 0, stat = (k) => clamp(statBase(k) + gearStat(k), 0, TOP + 3);
+const me = () => { const m = store.me ||= { xp: 0, lvl: 1, pts: 3, stats: {}, v: 2 }; if (m.v !== 2) { for (const k in m.stats) m.stats[k] = Math.min(TOP, Math.ceil(m.stats[k] * 1.5)); m.v = 2; } if (!m.v8) { m.v8 = 1; let n = m.pts - 3; for (const k in m.stats) for (let i = 0; i < m.stats[k]; i++) n += statCost(i); if (n > 2) m.pts += m.more = Math.round(n / 3); } m.coins ??= 150 + 60 * Object.values((store.career || {}).done || {}).filter(Boolean).length + 30 * (m.lvl - 1); return m; }, statBase = (k) => me().stats[k] || 0, stat = (k) => clamp(statBase(k) + gearStat(k), 0, TOP);
 const lvlNeed = (l) => 180 + 48 * (l - 1), statCost = (l) => l < 5 ? 1 : l < 11 ? 2 : 3, lucky = () => Math.random() < LV.luck(stat('luck'));
 const RUNG = [2, 4.2, 5.4, 6.3, 7, 7.6, 8.2, 9.2, 9.7, 10.7, 11.3, 8.7, 10.2], CPUFAR = [0, .84, .92, 1.02, 1.12, 1.24]; // the level a golfer has usually reached by each tour; rivals and targets keep step with it
 function skillOn(b, who) { // what a player's skills do to the ball they hit
-  if (who) { const s = G.vs && G.vs.skill; b.pow = s ? s.pow : Math.sqrt(CPUFAR[G.vs && G.vs.level] || 1); b.rec = s ? s.rec : 0; b.soft = s ? s.soft : 1; b.spk = s && s.spk || 1; } else { b.spk = LV.spin(stat('spin')); b.pow = Math.max(Dig.on ? 1.03 : 0, Math.sqrt(LV.far(stat('pow')))); b.rec = LV.rec(stat('rec')); b.soft = LV.cup(stat('putt')); } }
+  if (who) { const s = G.vs && G.vs.skill; b.pow = s ? s.pow : Math.sqrt(CPUFAR[G.vs && G.vs.level] || 1); b.rec = s ? s.rec : 0; b.recS = s ? s.recS : undefined; b.soft = s ? s.soft : 1; b.spk = s && s.spk || 1; } else { b.spk = LV.spin(stat('spin')); b.pow = Math.max(Dig.on ? 1.03 : 0, Math.sqrt(LV.far(stat('pow')))); b.rec = LV.lie(stat('rec'), 'r'); b.recS = LV.lie(stat('rec'), 's'); b.soft = LV.cup(stat('putt')); } }
 // a shot never comes off exactly as meant until the skill is there: less so when the strike was perfect
 const askew = () => Math.random() + Math.random() - 1;
 function waver(s) { if (s.putt) { s.p = Math.max(.02, puttFor(rollOf(s.p) * (1 + askew() * LV.pace(stat('putt'))))); return; } const k = s.pure ? .6 : 1; s.ang += askew() * LV.stray(stat('acc')) * Math.PI / 180 * k; s.p *= 1 + askew() * LV.drift(stat('tempo')) * k; }
@@ -4139,7 +4141,7 @@ function titleCareer() { const on = hasGolfer(), D = $('#tdone'), W = $('#twho')
 function renderMe() { const m = me(), nw = news().length; $('#mname').textContent = m.name || 'Your golfer'; $('#mcoin').innerHTML = COIN + m.coins; { const e = $('#tpts'); e.textContent = `${m.pts} skill ${m.pts === 1 ? 'point' : 'points'}`; e.classList.toggle('none', !m.pts); } $('#mnew').hidden = !nw; $('#mnew').textContent = nw; $('#mlvl').textContent = `Level ${m.lvl}`; $('#mxp i').style.width = m.xp / lvlNeed(m.lvl) * 100 + '%'; $('#mxpt').textContent = `${m.xp} / ${lvlNeed(m.lvl)} XP`; $('#mpts').innerHTML = m.pts ? `<b>${m.pts}</b> skill ${m.pts === 1 ? 'point' : 'points'} to spend` : 'Play to earn skill points'; $('#mpts').disabled = !m.pts; $('#mpts').classList.toggle('has', m.pts > 0);
   $('#stats').innerHTML = statRows(false); }
 // a row for each skill. They are raised on the golfer page; everywhere else they are only shown
-function statRows(buy) { const m = me(); return Object.entries(STATS).map(([k, [n, f]]) => { const l = statBase(k), c = statCost(l), w = gearStat(k); return `<div class="st"><div><b>${n}${w ? `<i class="gx${w < 0 ? ' dn' : ''}">${w > 0 ? '+' : '−'}${Math.abs(w)} gear</i>` : ''}</b><span class="pips">${Array.from({ length: Math.max(TOP, Math.min(TOP + 3, l + w)) }, (_, i) => `<i class="${i < l + Math.min(0, w) ? 'on' : i < l ? 'dn' : i < l + w ? 'gr' : ''}"></i>`).join('')}</span><small>${f(stat(k))}</small></div>${!buy ? `<em>${l}</em>` : l < TOP ? `<button data-stat="${k}" ${m.pts < c ? 'disabled' : ''} aria-label="Raise ${n} for ${c} ${c === 1 ? 'point' : 'points'}">+<small>${c}</small></button>` : '<em>Max</em>'}</div>`; }).join(''); }
+function statRows(buy) { const m = me(); return Object.entries(STATS).map(([k, [n, f]]) => { const l = statBase(k), c = statCost(l), w = Math.min(gearStat(k), TOP - l); return `<div class="st"><div><b>${n}${w ? `<i class="gx${w < 0 ? ' dn' : ''}">${w > 0 ? '+' : '−'}${Math.abs(w)} gear</i>` : ''}</b><span class="pips">${Array.from({ length: TOP }, (_, i) => `<i class="${i < l + Math.min(0, w) ? 'on' : i < l ? 'dn' : i < l + w ? 'gr' : ''}"></i>`).join('')}</span><small>${f(stat(k))}</small></div>${!buy ? `<em>${l}</em>` : l < TOP ? `<button data-stat="${k}" ${m.pts < c ? 'disabled' : ''} aria-label="Raise ${n} for ${c} ${c === 1 ? 'point' : 'points'}">+<small>${c}</small></button>` : '<em>Max</em>'}</div>`; }).join(''); }
 function spend(k) { const m = me(), l = statBase(k), c = statCost(l); if (l >= TOP || m.pts < c) return; m.pts -= c; m.stats[k] = l + 1; save(); Snd.play('ready'); renderGf(); { const b = $(`.gstats .st:nth-child(${Object.keys(STATS).indexOf(k) + 1})`), p = b.querySelectorAll('.pips i')[l]; if (p) { p.classList.add('fill'); sparkle(p, 9); } } }
 // the first page: your golfer, what he can do, and every tour with how many of its rivals you have beaten
 function renderHub() { const C = career(), now = clamp(C.t || 0, 0, TOURS.length - 1); $('#thead span').textContent = `${PEOPLE.filter(beaten).length} of ${PEOPLE.length} rivals beaten`;
@@ -4206,7 +4208,7 @@ function bindVol() { let on = null; const at = (e, b) => { const m = middle(b); 
 const spent = () => Object.keys(STATS).reduce((a, k) => { for (let i = 0; i < statBase(k); i++) a += statCost(i); return a; }, 0);
 function resetStats() { const n = spent(); if (!n) return; const m = me(); m.pts += n; m.stats = {}; save(); titleCareer(); Snd.play('ready'); toast(`${n} skill ${n === 1 ? 'point' : 'points'} back to spend`); }
 // which build this is and, on the shared link, whether a newer one is out
-const VERSION = [116, '30 Dec 2026, 8:50 am'];
+const VERSION = [117, '30 Dec 2026, 5:54 pm'];
 function showVersion() { const e = $('#ver'), say = (t) => { e.innerHTML = `Version ${VERSION[0]}, ${VERSION[1]}${t && '<br>'}${t}`; }; say(''); e.onclick = (q) => { if (q.target.tagName !== 'BUTTON') { if (e.classList.toggle('full')) say(`Screen ${screen.width}×${screen.height}, game ${innerWidth}×${innerHeight} at ${Math.round((view.s || 1) * 100)}%, window ${outerHeight}${view.rot ? ' turned' : ''}${Fit.kicks ? ', refitted ' + Fit.kicks : ''}<br>${esc(gpuSays())}`); else say(''); } }; if (!/\.github\.io$/.test(location.hostname)) return;
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.text() : '').then(t => { const n = parseInt(t, 10); if (!n) return; if (n <= VERSION[0]) { say('You have the latest'); return; } say(`<button id="upd">Get version ${n}</button>`); $('#upd').onclick = async () => { $('#upd').textContent = 'Updating'; save(); try { await fetch(location.pathname, { cache: 'reload' }); } catch (_) {} location.replace(location.pathname + '?v=' + n); }; }).catch(() => {}); }
 function openSettings(on) { if (on) showVersion(); G.sureReset = false; $('#title').hidden = on; $('#opts').hidden = !on; if (on) renderSettings(); else titleCareer(); enter(on ? '#opts' : '#title'); }
@@ -4832,7 +4834,7 @@ function newPal() { // every skill one or two points either side of yours, and l
 const palOf = (c) => c.mate || PEOPLE[c.i];
 function palSkill(st) { // the same skills you have, turned into how well the computer plays
   const mix = (l, k) => { const s = clamp(1 + (l - 2) / 9.3 * 3.4 + diff().foe, 1, 5), i = Math.min(4, Math.floor(s)); return CPU[i][k] * Math.pow(CPU[i + 1][k] / CPU[i][k], Math.min(1, s - i)); }, raw = (l) => l < 4 ? lerp(1.4, 1, clamp(l / 4)) : 1, mid = (st.acc + st.tempo + st.strike) / 3;
-  return { L: { n: Math.round(mix(mid, 'n')), a: mix(lerp(st.acc, st.strike, .25), 'a') * raw(st.acc), p: mix(lerp(st.tempo, st.strike, .25), 'p') * raw(st.tempo), putt: mix(st.putt, 'putt') * raw(st.putt) }, pow: Math.sqrt(LV.far(st.pow)), rec: clamp(LV.rec(st.rec), 0, .85), soft: LV.cup(st.putt), spk: LV.spin(st.spin), bars: [st.pow, st.acc, st.putt, st.rec].map(v => clamp(Math.round(v * .67), 1, 10)) }; }
+  return { L: { n: Math.round(mix(mid, 'n')), a: mix(lerp(st.acc, st.strike, .25), 'a') * raw(st.acc), p: mix(lerp(st.tempo, st.strike, .25), 'p') * raw(st.tempo), putt: mix(st.putt, 'putt') * raw(st.putt) }, pow: Math.sqrt(LV.far(st.pow)), rec: LV.lie(st.rec, 'r'), recS: LV.lie(st.rec, 's'), soft: LV.cup(st.putt), spk: LV.spin(st.spin), bars: [st.pow, st.acc, st.putt, st.rec].map(v => clamp(Math.round(v * .67), 1, 10)) }; }
 function vsOf(c) { if (!c) return null; const p = c.mate || c.i != null ? palOf(c) : null; if (!p) return { level: c.level }; const s = c.mate ? palSkill(p.st) : skillOf(EVENTS.find(e => e.kind === 'r' && e.p.i === p.i)); CPU.foe = s.L; return { level: 'foe', name: p.short, who: p.who, fit: p.fit, skill: s, p, pick: c.mate ? { mate: p } : { i: p.i } }; }
 const chatty = () => G.ev ? G.ev.p : G.vs && G.vs.p; // whoever is there to talk to
 function friendlyHello() { const p = G.vs && G.vs.p; if (!p) return; voiceReset(); versus(p, G.endless ? 0 : HOLES.length, G.endless ? 'Friendly, endless' : 'Friendly match'); }

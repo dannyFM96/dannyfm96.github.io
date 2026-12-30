@@ -816,9 +816,9 @@ function stepBallOnce(w, b, dt, t) {
   const c = w.cup, ox = b.x;
   // over the cup slowly enough, or dropping in from above: gather it in and let it fall
   const kind = (b.magnet ? 1.2 : 1) * (b.soft || 1), half = CUP_W / 2;
-  if (!b.sink && b.lip !== 1 && Math.abs(b.x - c.x) < half - 1 && (b.y > c.y + 4 && b.y < c.y + CUP_D || !b.lip && b.y > c.y - BALL_R - 4 && b.y <= c.y + 2 && Math.hypot(b.vx, b.vy) < SINK_V * kind * (b.putt ? 1 : b.chip || .5))) { b.sink = .001; b.sv = Math.hypot(b.vx, b.vy); b.ev.push({ k: 'sink' }); }
+  if (!b.sink && b.lip !== 1 && Math.abs(b.x - c.x) < half - 1 && (b.y > c.y + 4 && b.y < c.y + CUP_D || !b.lip && b.y > c.y - BALL_R - 4 && b.y <= c.y + 2 && Math.hypot(b.vx, b.vy) < SINK_V * kind * (b.putt ? b.lipP || 1 : b.chip || .5))) { b.sink = .001; b.sv = Math.hypot(b.vx, b.vy); b.ev.push({ k: 'sink' }); }
   // too fast: it dips into the hole, catches the far lip and bumps up and out. This only shows the miss; what drops and what doesn't is set by LIP_V
-  if (!b.sink && !b.lip && Math.abs(b.x - c.x) < half + 1 && (c.x - b.x) * b.vx > 0 && b.y > c.y - BALL_R - 1.5 && b.y < c.y + 1 && b.vy < 160 && Math.abs(b.vx) > LIP_V * kind * (b.putt ? 1 : b.chip || .5)) { b.lip = 1; b.lv = Math.abs(b.vx); }
+  if (!b.sink && !b.lip && Math.abs(b.x - c.x) < half + 1 && (c.x - b.x) * b.vx > 0 && b.y > c.y - BALL_R - 1.5 && b.y < c.y + 1 && b.vy < 160 && Math.abs(b.vx) > LIP_V * kind * (b.putt ? b.lipP || 1 : b.chip || .5)) { b.lip = 1; b.lv = Math.abs(b.vx); }
   if (b.lip === 1 && !b.sink) { const s = Math.sign(b.vx) || 1, k = clamp(((b.x - c.x) * s + half) / (half * 2 - 1.5)); b.y = c.y - BALL_R + Math.sin(k * 2.2) * 2.6; b.vy = 0; b.air = 1; if (k < 1) { b.x += b.vx * dt; b.spin += b.vx * dt / BALL_R; return; } b.lip = 2; b.y = c.y - BALL_R - .4; b.x = c.x + s * (half - 1.5); b.vx = s * b.lv * LIP_K; b.vy = -Math.min(130, 78 + b.lv * .14); b.ev.push({ k: 'lip', v: b.lv }); }
   if (b.sink) { b.sink += dt; b.vx = clamp(b.vx, -62, 62); if (Math.abs(b.x - c.x) > CUP_W / 2 - BALL_R) b.vx += Math.sign(c.x - b.x) * 2600 * dt; b.vy = Math.min(Math.max(b.vy, 30), 420); }
   if (b.fell != null) { b.vy += w.g * dt; b.vx *= 1 - .5 * dt; b.x += b.vx * dt; b.y += b.vy * dt; if (b.y > b.fell + 900) { b.rest = true; b.lost = 'pit'; b.ev.push({ k: 'out', pit: 1 }); } return; } // nothing left to touch: it drops out of sight
@@ -890,7 +890,7 @@ function shotVelocity(w, b, ang, power) {
   return [vx, vy];
 }
 // on the green, or the short grass beside it, you get the putter: it only rolls, and has a much finer scale
-const SKILLS = ['pow', 'rec', 'recS', 'rim', 'soft', 'club', 'spk'], skilled = (q, b) => { for (const k of SKILLS) q[k] = b[k]; return q; };
+const SKILLS = ['pow', 'rec', 'recS', 'rim', 'lipP', 'soft', 'club', 'spk'], skilled = (q, b) => { for (const k of SKILLS) q[k] = b[k]; return q; };
 // how kindly the cup takes a shot from off the green, by how far away it was hit. Seen from the side every shot is on line, so at full kindness nearly half of all approaches would go in:
 // a chip from beside the green still drops quite often, and one from 60 metres has to be all but stopped
 const chipIn = (d) => lerp(.80, .55, clamp((d / 11 - 9) / 34));
@@ -3896,7 +3896,7 @@ const me = () => { const m = store.me ||= { xp: 0, lvl: 1, pts: 3, stats: {}, v:
 const lvlNeed = (l) => 250 + 75 * (l - 1), statCost = (l) => l < 5 ? 1 : l < 11 ? 2 : 3, lucky = () => Math.random() < LV.luck(stat('luck'));
 const RUNG = [2, 4.2, 5.4, 6.3, 7, 7.6, 8.2, 9.2, 9.7, 10.7, 11.3, 8.7, 10.2], CPUFAR = [0, .84, .92, 1.02, 1.12, 1.24]; // the level a golfer has usually reached by each tour; rivals and targets keep step with it
 function skillOn(b, who) { // what a player's skills do to the ball they hit
-  b.rim = who ? 1 : 1.06; /* the cup takes a chip or an approach of yours a touch faster than anybody else's */ if (who) { const s = G.vs && G.vs.skill; b.pow = s ? s.pow : Math.sqrt(CPUFAR[G.vs && G.vs.level] || 1); { const q = s || foeLie(3 * (G.vs && G.vs.level || 1)); b.rec = q.rec; b.recS = q.recS; } b.soft = s ? s.soft : 1; b.spk = s && s.spk || 1; } else { b.spk = LV.spin(stat('spin')); b.pow = Math.max(Dig.on ? 1.03 : 0, Math.sqrt(LV.far(stat('pow')))); b.rec = LV.lie(stat('rec'), 'r'); b.recS = LV.lie(stat('rec'), 's'); b.soft = LV.cup(stat('putt')); } }
+  b.rim = who ? 1 : 1.16; b.lipP = who ? 1 : 1.08; /* the cup takes your ball a little faster than anybody else's: an approach or a chip, and a putt a touch */ if (who) { const s = G.vs && G.vs.skill; b.pow = s ? s.pow : Math.sqrt(CPUFAR[G.vs && G.vs.level] || 1); { const q = s || foeLie(3 * (G.vs && G.vs.level || 1)); b.rec = q.rec; b.recS = q.recS; } b.soft = s ? s.soft : 1; b.spk = s && s.spk || 1; } else { b.spk = LV.spin(stat('spin')); b.pow = Math.max(Dig.on ? 1.03 : 0, Math.sqrt(LV.far(stat('pow')))); b.rec = LV.lie(stat('rec'), 'r'); b.recS = LV.lie(stat('rec'), 's'); b.soft = LV.cup(stat('putt')); } }
 // a shot never comes off exactly as meant until the skill is there: less so when the strike was perfect
 const askew = () => Math.random() + Math.random() - 1;
 function waver(s) { if (s.putt) { s.p = Math.max(.02, puttFor(rollOf(s.p) * (1 + askew() * LV.pace(stat('putt'))))); return; } const k = s.pure ? .6 : 1; s.ang += askew() * LV.stray(stat('acc')) * Math.PI / 180 * k; s.p *= 1 + askew() * LV.drift(stat('tempo')) * k; }
@@ -4210,7 +4210,7 @@ function bindVol() { let on = null; const at = (e, b) => { const m = middle(b); 
 const spent = () => Object.keys(STATS).reduce((a, k) => { for (let i = 0; i < statBase(k); i++) a += statCost(i); return a; }, 0);
 function resetStats() { const n = spent(); if (!n) return; const m = me(); m.pts += n; m.stats = {}; save(); titleCareer(); Snd.play('ready'); toast(`${n} skill ${n === 1 ? 'point' : 'points'} back to spend`); }
 // which build this is and, on the shared link, whether a newer one is out
-const VERSION = [122, '30 Dec 2026, 7:23 pm'];
+const VERSION = [123, '30 Dec 2026, 7:31 pm'];
 function showVersion() { const e = $('#ver'), say = (t) => { e.innerHTML = `Version ${VERSION[0]}, ${VERSION[1]}${t && '<br>'}${t}`; }; say(''); e.onclick = (q) => { if (q.target.tagName !== 'BUTTON') { if (e.classList.toggle('full')) say(`Screen ${screen.width}×${screen.height}, game ${innerWidth}×${innerHeight} at ${Math.round((view.s || 1) * 100)}%, window ${outerHeight}${view.rot ? ' turned' : ''}${Fit.kicks ? ', refitted ' + Fit.kicks : ''}<br>${esc(gpuSays())}`); else say(''); } }; if (!/\.github\.io$/.test(location.hostname)) return;
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.text() : '').then(t => { const n = parseInt(t, 10); if (!n) return; if (n <= VERSION[0]) { say('You have the latest'); return; } say(`<button id="upd">Get version ${n}</button>`); $('#upd').onclick = async () => { $('#upd').textContent = 'Updating'; save(); try { await fetch(location.pathname, { cache: 'reload' }); } catch (_) {} location.replace(location.pathname + '?v=' + n); }; }).catch(() => {}); }
 function openSettings(on) { if (on) showVersion(); G.sureReset = false; $('#title').hidden = on; $('#opts').hidden = !on; if (on) renderSettings(); else titleCareer(); enter(on ? '#opts' : '#title'); }
@@ -4734,7 +4734,7 @@ const planning = () => G.mode === 'aim' && !isCpu() && !!G.ball && !putting(), m
 const stepT = () => { const u = G.ready ?? 1; return u * u * (3 - 2 * u); };
 // where he is standing, measured from the spot he plays from
 function sideBy() { const r = G.golfer; if (!r || !atBag()) return 0; const b = ((r.bagX ?? r.x) - r.x) / FS * G.dir; return b < -20 ? (b + 19) * G.dir * FS * (1 - ez(((G.ready ?? 1) - .10) / .62)) : 0; }
-const sideStart = (dir, x, y) => { let best = 1e9, X0 = x - dir * 31 * FS; for (const d of [-31, -26, -40, 38]) { const X = x + d * dir * FS, e = Math.abs(groundAt(X, y) - y); if (e < best - 3) { best = e; X0 = X; } } const b = (X0 - x) / FS * dir; return b < -20 ? (b + 19) * dir * FS : 0; }; // the same, before he has got there
+const sideStart = (dir, x, y) => { let best = 1e9, X0 = x - dir * 31 * FS; for (const d of [-31, -26, -40, 38]) { const X = x + d * dir * FS, Y = groundAt(X, y), e = Math.abs(Y - y) + (walledOff(x, X, y) ? 1e4 : 0); if (e < best - 3) { best = e; X0 = X; } } const b = (X0 - x) / FS * dir; return b < -20 ? (b + 19) * dir * FS : 0; }; // the same, before he has got there
 function cutTo(p) { Side.from = Side.last; Side.at = G.t; Side.p = p; Side.rat = p > SIDE.in; Side.drew = p > SIDE.pull; }
 function newClub() { if (!mustAddress() || G.setup < DOWN) return; if (Side.p >= SIDE.end) cutTo(0); else if (Side.p > SIDE.in + .16) cutTo(SIDE.in); }
 function stepUp() { if (!mustAddress() || !G.aim) return; if (G.rf) rfOff(); lookBack(); G.sheet = ''; if (G.setup < DOWN) G.setup = DOWN; G.addr = true; Side.up = 0; Snd.play('ui'); showDial(); hud(); }
@@ -5282,10 +5282,13 @@ const groundAt = (x, y) => surfaceAt(G.w, x, y - 34).y;
 function standAt(dir) { // feet find the ground either side of him, so uneven lies look right
   const b = G.ball, r = G.golfer, base = b.y + BALL_R, x = b.x - dir * STAND * FS, at = (dx) => clamp((base - groundAt(x + dx * dir * FS, base)) / FS, -9, 9);
   r.x = x; r.y = base; r.face = dir; r.footL = at(9); r.footT = at(-8.6);
-  let best = 1e9; for (const d of [-31, -26, -40, 38]) { const X = x + d * dir * FS, Y = groundAt(X, base), e = Math.abs(Y - base); if (e < best - 3) { best = e; r.bagX = X; r.bagY = Y; } }
+  let best = 1e9; for (const d of [-31, -26, -40, 38]) { const X = x + d * dir * FS, Y = groundAt(X, base), e = Math.abs(Y - base) + (walledOff(x, X, base) ? 1e4 : 0); if (e < best - 3) { best = e; r.bagX = X; r.bagY = Y; } }
 }
 // --- between shots: cut to black and pick him up walking in, or simply let him stroll over if it's close
-function clearRun(x, y, dir, max) { let d = 0, Y = y; while (d < max) { const n = groundAt(x - dir * (d + 5), Y); if (Math.abs(n - Y) > 5.5 || G.w.water.some(q => !q.ice && x - dir * (d + 5) > q.x0 - 6 && x - dir * (d + 5) < q.x1 + 6 && n > q.y - 2)) break; Y = n; d += 5; } return d; }
+// is anything solid where his legs, body or head would be, standing here? Height alone is not enough: a wall can have floor running on underneath it
+function bodyIn(x, y, top = 92) { for (let h = 23; h <= top; h += 17) if (touch(G.w.ballSet, x, y - h, 9)) return true; return false; }
+function walledOff(x, X, y) { const n = Math.ceil(Math.abs(X - x) / 9); for (let i = 1; i <= n; i++) { const q = lerp(x, X, i / n); if (bodyIn(q, Math.min(y, groundAt(q, y)), 57)) return true; } return false; } // something solid between here and there
+function clearRun(x, y, dir, max) { let d = 0, Y = y; if (bodyIn(x, y)) return 0; while (d < max) { const n = groundAt(x - dir * (d + 5), Y); if (Math.abs(n - Y) > 5.5 || G.w.water.some(q => !q.ice && x - dir * (d + 5) > q.x0 - 6 && x - dir * (d + 5) < q.x1 + 6 && n > q.y - 2) || bodyIn(x - dir * (d + 5), n)) break; Y = n; d += 5; } return d; }
 const pickAt = () => Math.max(11, ((G.w && G.w.def.par) || 4) + 6); // nobody plays on past this many: they pick up, and lose the hole unless the other one gets there too
 function nextShot() {
   if (G.swing && G.swing.ox) { const r = G.golfer; r.x += G.swing.ox * FS * r.face; r.y = groundAt(r.x, r.y); G.swing.ox = 0; } const was = G.mode; if (G.mode === 'play' && G.strokes >= pickAt() && !(G.vs && G.pl[G.cur].done) && !(G.ev && (G.ev.shots || G.ev.type === 'clock'))) { toast(isCpu() ? `${foe()} picks up at ${pickAt()} shots` : `${pickAt()} shots. You pick up`); const l = G.cur, r = store.round, o = G.vs && G.pl[1 - l].done && (l ? r.scores : r.cpu.scores)[G.hole]; finishFor(pickAt()); if (G.ev && G.ev.p) { r.up_ = { h: G.hole, l: o === pickAt() ? 2 : l }; save(); } if (allDone()) { G.mode = 'done'; G.show = null; G.doneLen = 1.8; G.doneT = 0; hud(); return; } }
@@ -5294,7 +5297,7 @@ function nextShot() {
 }
 function stepWalk(dt) {
   const W = G.walk, r = G.golfer; if (!W) return; W.t += dt;
-  if (W.st === 'out') { G.dip = clamp(W.t / .30); if (W.t > .40) { document.body.dataset.cut = ''; G.react = null; shotHide(); if (W.quick) { evPlace(); G.dip = 1; if (G.ev.mark) { G.mode = 'intro'; G.intro = 0; G.fly = planFly(); Object.assign(G.cam, flyAt(G.fly, 0)); hud(); } else Object.assign(G.cam, camGoal()); return; } if (W.swap != null) { swapTo(W.swap); banner(isCpu() ? foe() : 'Your shot', isCpu() ? G.vs.who || RIVALS[G.vs.level] : `Stroke ${G.strokes + 1}`, 1.5); } const r = G.golfer, b = G.ball, dir = facing(b), base = b.y + BALL_R; G.swing = null; W.tx = b.x - dir * STAND * FS; if (!isCpu() && !canPutt(G.w, b)) W.tx += sideStart(dir, W.tx, base); W.way = dir; const run = clearRun(W.tx, base, dir, 92); r.face = dir; r.x = W.tx - dir * run; r.y = run ? groundAt(r.x, base) : base; if (run && Math.abs(r.y - base) > 80) r.x = W.tx, r.y = base; W.st = 'go'; W.t = 0; W.k = 1; W.cut = true; G.dir = dir; const c = camGoal(); G.cam.x = c.x - dir * 26; G.cam.y = c.y; G.cam.vh = c.vh * 1.07; } return; }
+  if (W.st === 'out') { G.dip = clamp(W.t / .30); if (W.t > .40) { document.body.dataset.cut = ''; G.react = null; shotHide(); if (W.quick) { evPlace(); G.dip = 1; if (G.ev.mark) { G.mode = 'intro'; G.intro = 0; G.fly = planFly(); Object.assign(G.cam, flyAt(G.fly, 0)); hud(); } else Object.assign(G.cam, camGoal()); return; } if (W.swap != null) { swapTo(W.swap); banner(isCpu() ? foe() : 'Your shot', isCpu() ? G.vs.who || RIVALS[G.vs.level] : `Stroke ${G.strokes + 1}`, 1.5); } const r = G.golfer, b = G.ball, dir = facing(b), base = b.y + BALL_R; G.swing = null; W.tx = b.x - dir * STAND * FS; if (!isCpu() && !canPutt(G.w, b)) W.tx += sideStart(dir, W.tx, base); let run = clearRun(W.tx, base, dir, 92), from = dir; if (run < 40) { const o = clearRun(b.x + dir * 16, base, -dir, 92); if (o > run + 20) { run = o + (b.x + dir * 16 - W.tx) * dir; from = -dir; } } W.way = from; r.face = from; r.x = W.tx - from * run; /* in from the open side when a wall, a drop or water is in the way */ r.y = run ? groundAt(r.x, base) : base; if (run && Math.abs(r.y - base) > 80) r.x = W.tx, r.y = base; W.st = 'go'; W.t = 0; W.k = 1; W.cut = true; G.dir = dir; const c = camGoal(); G.cam.x = c.x - dir * 26; G.cam.y = c.y; G.cam.vh = c.vh * 1.07; } return; }
   if (W.cut) G.dip = Math.max(0, 1 - W.t / .42);
   if (W.st === 'leave') { if (W.t > W.pick) { W.st = 'go'; W.t = 0; G.swing = null; r.face = W.way; } return; }
   // The planted foot leads: he moves forward by exactly as much as that foot moves back under him, so it never slips. Coming up to the

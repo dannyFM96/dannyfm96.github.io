@@ -2891,7 +2891,7 @@ const viewOf = (id) => VIEWS[id] ? `url(data:image/webp;base64,${VIEWS[id]})` : 
 // ---------- choosing a course, and choosing the conditions ----------
 const Courses = { id: 'high', made: {} };
 // par for every hole of every course: how many shots a fair golfer took to reach each green over nine tries, then two putts
-const PARS = { high: '334454545544353335', amber: '544343343434354433', coast: '444433354344544433', heather: '434453434334344343', red: '343433343333335444', canopy: '333333433434344334', blossom: '334434333333445343', ice: '344334333333343433', ember: '334333433337353343', moon: '333333333334345333', gauntlet: '553463456734464448', sky: '334545455553455433', city: '334346534545347445' };
+const PARS = { high: '334454545544353435', amber: '544343343434354433', coast: '444433354344544433', heather: '444453434334344443', red: '343433343333335444', canopy: '333334433434344334', blossom: '344434434333445343', ice: '344334433333343434', ember: '334334433337353344', moon: '333333333334345333', gauntlet: '553463456734464448', sky: '434545455554455433', city: '344346534545347445' };
 HIGH.forEach((d, i) => { d.par = +PARS.high[i]; });
 // climbs that a beginner could not get up, brought down a little
 // and every climb of more than 20 metres in one go, brought down to about that (worked out with tame() in 04c)
@@ -4216,7 +4216,7 @@ function bindVol() { let on = null; const at = (e, b) => { const m = middle(b); 
 const spent = () => Object.keys(STATS).reduce((a, k) => { for (let i = 0; i < statBase(k); i++) a += statCost(i); return a; }, 0);
 function resetStats() { const n = spent(); if (!n) return; const m = me(); m.pts += n; m.stats = {}; save(); titleCareer(); Snd.play('ready'); toast(`${n} skill ${n === 1 ? 'point' : 'points'} back to spend`); }
 // which build this is and, on the shared link, whether a newer one is out
-const VERSION = [125, '30 Dec 2026, 8:15 pm'];
+const VERSION = [126, '30 Dec 2026, 8:36 pm'];
 function showVersion() { const e = $('#ver'), say = (t) => { e.innerHTML = `Version ${VERSION[0]}, ${VERSION[1]}${t && '<br>'}${t}`; }; say(''); e.onclick = (q) => { if (q.target.tagName !== 'BUTTON') { if (e.classList.toggle('full')) say(`Screen ${screen.width}×${screen.height}, game ${innerWidth}×${innerHeight} at ${Math.round((view.s || 1) * 100)}%, window ${outerHeight}${view.rot ? ' turned' : ''}${Fit.kicks ? ', refitted ' + Fit.kicks : ''}<br>${esc(gpuSays())}`); else say(''); } }; if (!/\.github\.io$/.test(location.hostname)) return;
   fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.text() : '').then(t => { const n = parseInt(t, 10); if (!n) return; if (n <= VERSION[0]) { say('You have the latest'); return; } say(`<button id="upd">Get version ${n}</button>`); $('#upd').onclick = async () => { $('#upd').textContent = 'Updating'; save(); try { await fetch(location.pathname, { cache: 'reload' }); } catch (_) {} location.replace(location.pathname + '?v=' + n); }; }).catch(() => {}); }
 function openSettings(on) { if (on) showVersion(); G.sureReset = false; $('#title').hidden = on; $('#opts').hidden = !on; if (on) renderSettings(); else titleCareer(); enter(on ? '#opts' : '#title'); }
